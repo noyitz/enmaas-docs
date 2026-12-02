@@ -1,0 +1,90 @@
+site_name: EnMaaS
+site_description: Deploy and use Enterprise Models as a Service on OpenShift and RHEL.
+site_url: https://redhat-et.github.io/enmaas-docs/
+repo_url: https://github.com/redhat-et/enmaas-docs
+repo_name: redhat-et/enmaas-docs
+edit_uri: edit/main/docs/
+strict: true
+use_directory_urls: true
+theme:
+  name: material
+  custom_dir: overrides
+  font: false
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+  palette:
+    - media: '(prefers-color-scheme: light)'
+      scheme: default
+      primary: custom
+      accent: red
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: '(prefers-color-scheme: dark)'
+      scheme: slate
+      primary: custom
+      accent: red
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+plugins:
+  - search
+extra_css:
+  - assets/site.css
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    not_found: warn
+    anchors: warn
+nav:
+  - Home: index.md
+  - Use EnMaaS:
+      - First connection: use/quickstart.md
+      - Keys and access: use/keys.md
+      - API reference: use/api.md
+      - Models and discovery: use/models.md
+      - Limits and behavior: use/limits.md
+      - EnMaaS CLI: use/cli.md
+  - Clients:
+      - Choose a client: clients/index.md
+      - OpenCode: clients/opencode.md
+      - Pi: clients/pi.md
+      - Goose: clients/goose.md
+      - Codex CLI: clients/codex.md
+      - Claude Code: clients/claude-code.md
+      - ChatGPT desktop: clients/chatgpt-desktop.md
+  - Deploy EnMaaS:
+      - Choose a deployment: deploy/index.md
+      - Architecture: deploy/architecture.md
+      - OpenShift and Helm: deploy/openshift.md
+      - RHEL and Podman: deploy/rhel.md
+      - TLS and networking: deploy/tls-networking.md
+      - Providers and models: deploy/providers.md
+      - Deployment validation: deploy/validation.md
+  - Operate:
+      - Users, keys and budgets: operate/users-budgets.md
+      - Upgrades and recovery: operate/upgrades.md
+      - Troubleshooting: operate/troubleshooting.md
+      - Compatibility and evidence: operate/compatibility.md
+      - Documentation sources: operate/sources.md
