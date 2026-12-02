@@ -1,0 +1,117 @@
+{
+  "models": [
+    {
+      "slug": "rits/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "display_name": "DeepSeek V4.1 Flash (EnMaaS)",
+      "description": "DeepSeek V4.1 Flash via the EnMaaS gateway.",
+      "base_instructions": "You are Codex, a coding agent. You and the user share one workspace. Use the available tools to complete the task.",
+      "supported_reasoning_levels": [
+        {
+          "effort": "low",
+          "description": "Fast responses"
+        },
+        {
+          "effort": "medium",
+          "description": "Balanced"
+        },
+        {
+          "effort": "high",
+          "description": "Deeper reasoning"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "support_verbosity": true,
+      "truncation_policy": {
+        "mode": "tokens",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "tool_mode": "direct",
+      "use_responses_lite": false,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "priority": 101,
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4",
+      "display_name": "Muse Spark Open (EnMaaS)",
+      "description": "Muse Spark Open via the EnMaaS gateway.",
+      "base_instructions": "You are Codex, a coding agent. You and the user share one workspace. Use the available tools to complete the task.",
+      "supported_reasoning_levels": [
+        {
+          "effort": "low",
+          "description": "Fast responses"
+        },
+        {
+          "effort": "medium",
+          "description": "Balanced"
+        },
+        {
+          "effort": "high",
+          "description": "Deeper reasoning"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "support_verbosity": true,
+      "truncation_policy": {
+        "mode": "tokens",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "tool_mode": "direct",
+      "use_responses_lite": false,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "priority": 104,
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "rits/zai-org/glm-5-3",
+      "display_name": "GLM 5.3 (EnMaaS)",
+      "description": "GLM 5.3 via the EnMaaS gateway.",
+      "base_instructions": "You are Codex, a coding agent. You and the user share one workspace. Use the available tools to complete the task.",
+      "supported_reasoning_levels": [
+        {
+          "effort": "low",
+          "description": "Fast responses"
+        },
+        {
+          "effort": "medium",
+          "description": "Balanced"
+        },
+        {
+          "effort": "high",
+          "description": "Deeper reasoning"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "support_verbosity": true,
+      "truncation_policy": {
+        "mode": "tokens",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "tool_mode": "direct",
+      "use_responses_lite": false,
+      "input_modalities": [
+        "text"
+      ],
+      "priority": 102,
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    }
+  ]
+}

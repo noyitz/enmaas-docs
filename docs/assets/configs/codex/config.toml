@@ -1,0 +1,5 @@
+[model_providers.enmaas]
+name = "EnMaaS"
+base_url = "https://api.example.com/v1"
+env_key = "ENMAAS_KEY"
+wire_api = "responses"

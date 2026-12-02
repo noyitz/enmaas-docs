@@ -1,0 +1,15 @@
+:root { --md-primary-fg-color: #a41424; --md-primary-fg-color--light: #c12838; --md-primary-fg-color--dark: #76101c; }
+[data-md-color-scheme="slate"] { --md-primary-fg-color: #901528; --md-accent-fg-color: #ff7c89; }
+.md-grid { max-width: 76rem; }
+.md-typeset h1 { font-weight: 750; letter-spacing: -.035em; color: var(--md-default-fg-color); }
+.md-typeset h2 { font-weight: 650; letter-spacing: -.02em; }
+.enmaas-hero { padding: 1.2rem 0 1.8rem; border-bottom: 1px solid var(--md-default-fg-color--lightest); margin-bottom: 1.5rem; }
+.enmaas-hero h1 { font-size: clamp(2rem, 4.4vw, 3.8rem); line-height: 1.1; max-width: 17ch; margin: .4rem 0 1rem; }
+.enmaas-hero p { max-width: 51rem; font-size: 1rem; }
+.enmaas-eyebrow { color: var(--md-primary-fg-color); text-transform: uppercase; font-size: .72rem !important; letter-spacing: .13em; font-weight: 750; }
+[data-md-color-scheme="slate"] .enmaas-eyebrow { color: #ff9ca6; }
+.md-typeset .grid.cards > ul > li { border-radius: .45rem; }
+.md-typeset table:not([class]) { font-size: .72rem; }
+.md-typeset code { overflow-wrap: anywhere; }
+.md-typeset pre code { overflow-wrap: normal; }
+@media (max-width: 600px) { .enmaas-hero { padding-top: .3rem; } .md-typeset h1 { font-size: 2rem; } }

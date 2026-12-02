@@ -1,0 +1,27 @@
+# OpenShift example: replace example.com hosts and select available upstream models.
+# Provider credentials belong in the pre-created Secret, never in this file.
+providers:
+  openai:
+    enabled: true
+    existingSecret: enmaas-provider-credentials
+    secretKey: OPENAI_API_KEY
+    models:
+      - name: gpt-4o-mini
+        ownedBy: openai
+  anthropic:
+    enabled: false
+  vertex:
+    enabled: false
+routes:
+  enabled: true
+  gateway:
+    host: api.example.com
+  dashboard:
+    host: dashboard.example.com
+postgresql:
+  enabled: true
+  persistence:
+    size: 10Gi
+metering:
+  managementApi:
+    enabled: true

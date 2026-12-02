@@ -1,0 +1,88 @@
+# Manage users, keys and budgets
+
+Use an ordinary user's key for inference and a separate administrator credential for management. Provider keys stay on the server. PriceTag users, partner UUIDs, login subjects and MaaS key owners are related by backend contracts; do not assume their strings are interchangeable.
+
+[EnMaaS CLI operations](../use/cli.md) cover service reads and partner-user lifecycle commands. The workflows below cover managed issuance and per-user budgets, which differ from direct MaaS administration and the CLI's global quota policy.
+
+## RHEL published profile
+
+Run from the reviewed Mini checkout **on the RHEL host**:
+
+```bash
+sudo python3 scripts/pricetag/user --subject carol --name Carol \
+  --monthly-usd 5 --key-lifetime 30d --output /root/pricetag-admin/carol.key
+```
+
+The helper creates/updates the login, applies the requested allowance and saves a one-time key in a private file. Use a new output path. Deliver the key through an approved protected channel; do not print it into terminal recordings or paste it into tickets. Ordinary users can then follow [key handling](../use/keys.md) and [client setup](../clients/index.md).
+
+To change only a user's allowance:
+
+```bash
+sudo python3 scripts/pricetag/user --subject carol --monthly-usd 10 --no-key
+```
+
+Existing keys and usage are preserved by this budget-only workflow. Effective admission can lag policy changes because of caching and in-flight requests. Never test budget enforcement with the quota-exempt administrator.
+
+### Rotation
+
+Save a replacement before withdrawing the old credential:
+
+```bash
+sudo python3 scripts/pricetag/user --subject carol --rotate \
+  --key-lifetime 30d --output /root/pricetag-admin/carol-next.key
+```
+
+Transfer the new key securely, reload client environments and restart background client servers. Confirm the replacement works and the old key is rejected. If issuance or revocation is interrupted, inspect the saved response/key state before retrying: a failed client call does not establish that the server did nothing.
+
+### Inspect metadata
+
+```bash
+sudo python3 scripts/pricetag/maas-key list --subject carol
+```
+
+The dashboard can also show users, budgets and key status. Names/navigation differ between the published image and source candidates. Do not assume a personal API-keys feature described by a newer source revision is in an older published image. A revoked key record is not the same as a deleted record, and revocation alone is not necessarily account deactivation or browser-session termination.
+
+## OpenShift management API
+
+First complete the [image compatibility gate](compatibility.md). These examples require a PriceTag build that implements the management routes. A healthy default pod does not prove those routes exist. For a deployment using another control plane or onboarding integration, use that approved interface instead.
+
+In an **administrator workstation shell**, obtain the configured management credential through the secret-management process. For the chart's default generated Secret:
+
+```bash
+NAMESPACE=enmaas
+MGMT_TOKEN=$(oc -n "$NAMESPACE" get secret enmaas-management-api \
+  -o jsonpath='{.data.token}' | base64 -d)
+DASHBOARD_ORIGIN=https://dashboard.example.com
+umask 077
+RESULTS=$(mktemp -d)
+```
+
+Custom `existingSecret` names and key mappings replace that default. Keep tracing disabled. Upsert an identity, set its USD allowance, and issue its key into protected response files:
+
+```bash
+curl --fail-with-body --silent --show-error -X PUT \
+  "$DASHBOARD_ORIGIN/api/v1/management/users" \
+  -H "Authorization: Bearer $MGMT_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"subject":"carol","name":"Carol"}' \
+  -o "$RESULTS/carol-user.json"
+
+curl --fail-with-body --silent --show-error -X PUT \
+  "$DASHBOARD_ORIGIN/api/v1/management/budgets" \
+  -H "Authorization: Bearer $MGMT_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"subject":"carol","monthly_usd":5}' \
+  -o "$RESULTS/carol-budget.json"
+
+curl --fail-with-body --silent --show-error -X POST \
+  "$DASHBOARD_ORIGIN/api/v1/management/keys" \
+  -H "Authorization: Bearer $MGMT_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"subject":"carol","name":"onboarding","expiresIn":"30d"}' \
+  -o "$RESULTS/carol-key.json"
+```
+
+The last file contains a one-time credential. Distribute it securely, then retain or destroy it under your secret policy. Do not commit any response directory. Stop on failed HTTP status; reconcile before retrying a mutation. Clear `MGMT_TOKEN` when the task is finished.
+
+## Offboarding and scope
+
+For a partner-managed UUID, [CLI deactivation](../use/cli.md#partner-user-administration) requires the dedicated user-management service credential. Verify inactive state and successful revocation of every tracked key. Do not interpret a partially applied response or pending revocation as completed offboarding.
+
+Direct `enmaas keys create` calls bypass managed tracking and need explicit key-ID revocation. At the documented CLI baseline, optional bulk-created keys also have the old ownership behavior; [PR #3](https://github.com/redhat-et/enmaas-cli/pull/3) proposes the correction. Bulk revocation additionally depends on the selected MaaS implementation. Test account, key, session and team/manager scope separately before relying on the workflow for access removal.

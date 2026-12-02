@@ -1,0 +1,69 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "zai/glm-5.3",
+  "providers": {
+    "zai": {
+      "settings": {
+        "baseURL": "https://api.example.com/v1",
+        "apiKey": "{env:ENMAAS_KEY}"
+      },
+      "env": [
+        "ENMAAS_KEY"
+      ],
+      "models": {
+        "glm-5.3": {
+          "modelID": "rits/zai-org/glm-5-3",
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "compatibility": {
+            "supportsDeveloperRole": false
+          }
+        }
+      }
+    },
+    "deepseek": {
+      "settings": {
+        "baseURL": "https://api.example.com/v1",
+        "apiKey": "{env:ENMAAS_KEY}"
+      },
+      "env": [
+        "ENMAAS_KEY"
+      ],
+      "models": {
+        "deepseek-flash": {
+          "modelID": "rits/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "limit": {
+            "context": 1048576,
+            "output": 262144
+          },
+          "compatibility": {
+            "supportsDeveloperRole": false
+          }
+        }
+      }
+    },
+    "meta": {
+      "settings": {
+        "baseURL": "https://api.example.com/v1",
+        "apiKey": "{env:ENMAAS_KEY}"
+      },
+      "env": [
+        "ENMAAS_KEY"
+      ],
+      "models": {
+        "muse-spark-open": {
+          "modelID": "rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4",
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "compatibility": {
+            "supportsDeveloperRole": false
+          }
+        }
+      }
+    }
+  }
+}

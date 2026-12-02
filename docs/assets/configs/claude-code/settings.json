@@ -1,0 +1,9 @@
+{
+  "model": "rits/zai-org/glm-5-3",
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://api.example.com",
+    "CLAUDE_CODE_USE_VERTEX": "",
+    "ANTHROPIC_VERTEX_PROJECT_ID": "",
+    "CLOUD_ML_REGION": ""
+  }
+}
