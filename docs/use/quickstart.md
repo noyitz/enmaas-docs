@@ -65,3 +65,5 @@ headers, never in the JSON body.
 
 Continue with [API examples](api.md), [client configuration](../clients/index.md),
 or [troubleshooting](../operate/troubleshooting.md).
+
+For terminal-based catalog, quota and administration workflows, continue with the [EnMaaS CLI guide](cli.md).

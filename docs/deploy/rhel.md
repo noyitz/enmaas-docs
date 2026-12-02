@@ -7,6 +7,7 @@ The existing test-host profile uses 8 vCPUs, 32 GiB RAM and 150 GiB disk. Treat 
 ## 1. Review the installer
 
 ```bash
+sudo dnf install -y git python3
 git clone https://github.com/redhat-et/enmaas-mini.git
 cd enmaas-mini
 git checkout --detach ef48c9b83dce8ab82357ed85de532b86788aeab3

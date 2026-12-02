@@ -17,7 +17,7 @@ export ENMAAS_KEY
 
 Ask your deployment administrator privately how to obtain an inference key.
 Do not include real keys in documentation, source control, issue reports, or
-request JSON bodies.
+inference request JSON bodies.
 
 ## Use the right credential
 
@@ -65,3 +65,5 @@ For request failures, first check the key loaded by the running process and the
 headers required by the selected route. See [limits](limits.md) and
 [troubleshooting](../operate/troubleshooting.md) for additional checks. Share
 sanitized errors with the administrator without exposing credentials.
+
+The [EnMaaS CLI guide](cli.md) explains protected key-file discovery, quota sessions, and the different credentials used by operator commands.
