@@ -161,7 +161,7 @@ The [local-model workflow](../common/vllm.md) pins separate upstream vLLM CPU/GP
 images and offers Qwen3-8B or quantized Qwen3.8-27B weights. Follow
 [user setup](users.md) for harness selection and context limits.
 
-For a repeatable OS image, see [bootc deployment](../../deploy/bootc.md).
+For a repeatable OS image, see [bootc deployment](https://github.com/redhat-et/enmaas-mini/blob/main/bootc/README.md).
 The direct-host workflows here use normal client resume after reconnecting or
 `tmux`.
 

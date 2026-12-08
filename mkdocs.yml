@@ -121,8 +121,6 @@ nav:
           - Token quota reference: quickstarts/common/token-quotas.md
       - Optional vLLM inference:
           - Mutable RHEL deployment: quickstarts/common/vllm.md
-          - Bootc image deployment: deploy/bootc-vllm.md
-      - Bootc images: deploy/bootc.md
       - Examples:
           - Overview: examples/README.md
           - Praxis token quotas: examples/praxis-quotas/README.md

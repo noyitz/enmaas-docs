@@ -4,13 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDES = sorted(
-    [
-        *(ROOT / 'docs' / 'quickstarts').rglob('*.md'),
-        ROOT / 'docs' / 'deploy' / 'bootc.md',
-        ROOT / 'docs' / 'deploy' / 'bootc-vllm.md',
-    ]
-)
+GUIDES = sorted((ROOT / 'docs' / 'quickstarts').rglob('*.md'))
 SHELL_BLOCK = re.compile(r'^```(?:console|sh|bash)\n(.*?)^```\s*$', re.M | re.S)
 LINK = re.compile(r'\]\(([^)\s]+?)(#[^)]*)?\)')
 

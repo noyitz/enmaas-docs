@@ -9,7 +9,7 @@ requirements.
 | Serve remote clients over HTTPS with JWTs | [Remote gateway](quickstarts/remote-gateway/README.md) |
 | Add user keys, budgets, and USD metering | [Remote gateway with PriceTag](quickstarts/remote-gateway-pricetag/README.md) |
 | Use local OpenAI-compatible inference | [vLLM guide](quickstarts/common/vllm.md) |
-| Deploy a repeatable RHEL OS image | [Bootc guide](deploy/bootc.md) |
+| Deploy a repeatable RHEL OS image | [Bootc guide](https://github.com/redhat-et/enmaas-mini/blob/main/bootc/README.md) |
 
 All methods keep provider credentials in the gateway deployment. Clients
 receive only their own gateway credentials or short-lived keys.
