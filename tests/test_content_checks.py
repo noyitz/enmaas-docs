@@ -19,6 +19,17 @@ class ContentChecks(unittest.TestCase):
         text = 'https://api.example.com/v1 http://127.0.0.1:8080 https://github.com/redhat-et/enmaas-helm'
         self.assertEqual(c.check_text(text, 'fixture.md'), [])
 
+    def test_allows_single_label_template_hosts(self):
+        for text in ['https://GATEWAY_HOST:8443/v1', 'https://MY_HOST', 'https://YOUR-ACCOUNT.example.com']:
+            with self.subTest(text=text):
+                self.assertEqual(c.check_text(text, 'fixture.md'), [])
+
+    def test_rejects_uppercase_and_dotted_real_hosts(self):
+        for text in ['https://API.ENMAAS.DEVSHIFT.NET/v1', 'https://INTERNAL.PROD.CORP/v1',
+                     'https://Litellm.CB.ETE.RES.IBM.COM:443/v1']:
+            with self.subTest(text=text):
+                self.assertTrue(c.check_text(text, 'fixture.md'))
+
     def test_rejects_credential_shaped_content(self):
         self.assertTrue(c.check_text('api_key = "sk-' + 'a' * 32 + '"', 'fixture.toml'))
 

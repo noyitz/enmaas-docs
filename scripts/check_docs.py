@@ -8,11 +8,33 @@ import tomllib
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_REFERENCE_HOSTS = {'github.com', 'developers.openai.com', 'code.claude.com', 'opencode.ai'}
+PUBLIC_REFERENCE_HOSTS = {
+    'github.com', 'developers.openai.com', 'code.claude.com', 'opencode.ai',
+    'api.openai.com', 'api.anthropic.com', 'platform.claude.com',
+    'api-docs.deepseek.com', 'docs.z.ai', 'huggingface.co',
+    'aws.amazon.com', 'learn.microsoft.com',
+}
+PLACEHOLDER = re.compile(r'[$%{}\[\]<>]')
+TEMPLATE_HOST = re.compile(r'[A-Z0-9_-]+')
 URLS = re.compile(r'https?://[^\s<>"\x27)`]+')
 IPV4 = re.compile(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])')
 FENCES = re.compile(r'^```(json|jsonc|toml|bash|sh|console)\b[^\n]*\n(.*?)^```\s*$', re.M | re.S)
 PAYLOAD = re.compile(r'(?:--data(?:-raw|-binary)?|-d)\s+\x27([^\x27]*)\x27', re.S)
+
+
+def approved_host(host, url):
+    authority = url.split('://', 1)[-1].split('/', 1)[0].split('?', 1)[0]
+    label = authority.split(':')[0]
+    # Shell, template and regex examples are not literal deployment hosts.
+    if not host or PLACEHOLDER.search(authority):
+        return True
+    # Single-label uppercase tokens such as GATEWAY_HOST are placeholders; a
+    # dotted host is never treated as one, so real hosts cannot slip through.
+    if '.' not in label and TEMPLATE_HOST.fullmatch(label):
+        return True
+    return host in {'localhost', '127.0.0.1'} or host.endswith(
+        ('.example', '.example.com')) or host in PUBLIC_REFERENCE_HOSTS
+
 
 
 def parse_config(text, language):
@@ -30,7 +52,7 @@ def check_text(text, name):
             host = urlsplit(url).hostname or ''
         except ValueError:
             host = ''
-        if host not in PUBLIC_REFERENCE_HOSTS | {'example.com', '127.0.0.1'} and not host.endswith('.example.com'):
+        if not approved_host(host, url):
             errors.append(f'{name}: unapproved hostname; use an example.com endpoint or review the public-reference allowlist')
             break
     if any(ip not in {'127.0.0.1', '0.0.0.0'} for ip in IPV4.findall(text)):

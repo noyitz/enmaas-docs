@@ -28,4 +28,4 @@ Mini's `--tls-bundle /root/gateway-tls` expects a root-owned directory containin
 
 ### Identity-provider sign-in
 
-Optional OIDC is a separate browser-authentication feature with an image-revision prerequisite. It neither provisions an identity provider nor creates an inference key automatically. The default published image described by the Mini guide predates that support. Follow the [source's external-auth guide](https://github.com/redhat-et/enmaas-mini/blob/ef48c9b83dce8ab82357ed85de532b86788aeab3/docs/quickstarts/remote-gateway-pricetag/external-auth.md) only with a separately qualified compatible image.
+Optional OIDC is a separate browser-authentication feature with an image-revision prerequisite. It neither provisions an identity provider nor creates an inference key automatically. The default published image described by the Mini guide predates that support. Follow the [external-auth guide](../quickstarts/remote-gateway-pricetag/external-auth.md) only with a separately qualified compatible image.

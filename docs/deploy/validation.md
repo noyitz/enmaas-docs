@@ -1,6 +1,6 @@
 # Validate a deployment
 
-Use an isolated evaluation target or an approved maintenance window and ordinary synthetic users. Tests can spend provider credits, create credentials, alter budgets and revoke access. Obtain the relevant administrator approval before those operations. This documentation build runs no live provider or deployment tests.
+Use an isolated evaluation target or an approved maintenance window and ordinary synthetic users. Tests can spend provider credits, create credentials, alter budgets and revoke access. Obtain the relevant administrator approval before those operations. Building this site runs no live provider or deployment tests; the one recorded Mini deployment and its boundaries are on the [compatibility page](../operate/compatibility.md).
 
 ## Acceptance sequence
 
@@ -28,8 +28,8 @@ Test `/v1/messages`, `/v1/chat/completions` and `/v1/responses` separately if yo
 | Repository | Offline / local checks | Live checks |
 | --- | --- | --- |
 | Helm | `make lint template-all` validates chart values and route/runtime contracts. | `helm test` checks selected in-cluster endpoints; add external inference/accounting/lifecycle tests. |
-| Mini | `python3 tests/mocked-provider.py --suite offline --engine podman` runs static and fixture checks with required tools installed. | See its [PriceTag validation guide](https://github.com/redhat-et/enmaas-mini/blob/ef48c9b83dce8ab82357ed85de532b86788aeab3/docs/testing/pricetag.md) for image/runtime and quota scenarios. |
-| EnMaaS CLI | `make test-all` and `go vet ./...`; functional-tag offline tests use an explicit compiled `ENMAAS_BIN`. | Live OpenShift tests require the approved context/server/namespace and explicit mutation opt-in; see its [testing guide](https://github.com/redhat-et/enmaas-cli/blob/488e3115ef16cda777a805227c2baaa155fec703/docs/testing.md). |
+| Mini | `python3 tests/mocked-provider.py --suite offline --engine podman` runs static and fixture checks with required tools installed. | See its [PriceTag validation guide](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/pricetag.md) for image/runtime and quota scenarios, and the [AWS test host](../deploy/aws.md) for a disposable target. |
+| EnMaaS CLI | `make test-all` and `go vet ./...`; functional-tag offline tests use an explicit compiled `ENMAAS_BIN`. | Live OpenShift tests require the approved context/server/namespace and explicit mutation opt-in; see its [testing guide](https://github.com/redhat-et/enmaas-cli/blob/e7168bf3fc48f2e7e8740528acf9a715b48d871e/docs/testing.md). |
 
 The [CLI guide](../use/cli.md) explains which commands are safe reads and which require administrator or service credentials. A policy-decision request can write an audit record even if its name sounds read-only.
 

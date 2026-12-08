@@ -4,7 +4,7 @@ Gateway model IDs map to explicit upstream connections. A model name does not co
 
 ## OpenShift
 
-Enable the desired provider in your Helm values and reference a pre-created Secret. The chart supports OpenAI, Anthropic, Vertex and custom upstream definitions. Copy the structure from its [reviewed examples](https://github.com/redhat-et/enmaas-helm/tree/24759932ddb4ef99e0b5cbb58e87ec59333c69d4/examples), keeping credentials outside values files.
+Enable the desired provider in your Helm values and reference a pre-created Secret. The chart supports OpenAI, Anthropic, Vertex and custom upstream definitions. Copy the structure from its [reviewed examples](https://github.com/redhat-et/enmaas-helm/tree/ddbe7fe367843112201dfb8b638fe84e2aedc089/examples), keeping credentials outside values files.
 
 Check each provider's host, TLS/SNI, port, Secret key name, API dialect and model inventory. A Chat Completions route does not guarantee that the same backend accepts Responses or Anthropic Messages. Run a request for every enabled dialect and exact model alias after installation. Do not enable all example models without confirming provider-account access and applicable limits.
 

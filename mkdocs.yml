@@ -79,9 +79,53 @@ nav:
       - Architecture: deploy/architecture.md
       - OpenShift and Helm: deploy/openshift.md
       - RHEL and Podman: deploy/rhel.md
+      - AWS test host: deploy/aws.md
       - TLS and networking: deploy/tls-networking.md
       - Providers and models: deploy/providers.md
       - Deployment validation: deploy/validation.md
+  - Guides:
+      - Architecture walkthrough: quickstarts/architecture-walkthrough/README.md
+      - Deployment methods: deployment-methods.md
+      - All-in-one gateway:
+          - Overview: quickstarts/all-in-one/README.md
+          - In-memory deployment: quickstarts/all-in-one/in-memory.md
+          - Valkey deployment: quickstarts/all-in-one/valkey.md
+          - Switchyard deployment: quickstarts/all-in-one/switchyard.md
+          - Create a user login: quickstarts/all-in-one/accounts.md
+          - User setup and usage: quickstarts/all-in-one/users.md
+      - Remote HTTPS/JWT gateway:
+          - Overview: quickstarts/remote-gateway/README.md
+          - Install: quickstarts/remote-gateway/install.md
+          - User setup: quickstarts/remote-gateway/users.md
+      - Remote gateway with PriceTag:
+          - Guided installation: quickstarts/remote-gateway-pricetag/README.md
+          - Deployment choices: quickstarts/remote-gateway-pricetag/deployment-options.md
+          - External services: quickstarts/remote-gateway-pricetag/full-deployment.md
+          - Non-interactive installation: quickstarts/remote-gateway-pricetag/headless.md
+          - OIDC and supplied TLS: quickstarts/remote-gateway-pricetag/external-auth.md
+          - Workload sizing: quickstarts/remote-gateway-pricetag/sizing.md
+          - Architecture and OpenShift comparison: quickstarts/remote-gateway-pricetag/architecture.md
+          - Manual installation: quickstarts/remote-gateway-pricetag/manual.md
+          - External PostgreSQL databases: quickstarts/remote-gateway-pricetag/external-database.md
+          - Providers and models: quickstarts/remote-gateway-pricetag/providers.md
+          - Users, keys and budgets: quickstarts/remote-gateway-pricetag/users.md
+          - OpenCode CLI and desktop: quickstarts/remote-gateway-pricetag/clients.md
+          - Model prices and discounts: quickstarts/remote-gateway-pricetag/pricing.md
+          - UI demo walkthrough: quickstarts/remote-gateway-pricetag/demo.md
+          - Management CLI and API: quickstarts/remote-gateway-pricetag/management-api.md
+          - Image options: quickstarts/remote-gateway-pricetag/images.md
+      - Common gateway configuration:
+          - Overview: quickstarts/common/README.md
+          - Harness configuration: quickstarts/common/harness-configuration.md
+          - Provider setup: quickstarts/common/providers.md
+          - Token quota reference: quickstarts/common/token-quotas.md
+      - Optional vLLM inference:
+          - Mutable RHEL deployment: quickstarts/common/vllm.md
+          - Bootc image deployment: deploy/bootc-vllm.md
+      - Bootc images: deploy/bootc.md
+      - Examples:
+          - Overview: examples/README.md
+          - Praxis token quotas: examples/praxis-quotas/README.md
   - Operate:
       - Users, keys and budgets: operate/users-budgets.md
       - Upgrades and recovery: operate/upgrades.md

@@ -1,32 +1,58 @@
 # Compatibility and evidence
 
-**Reviewed: 2026-12-02.** This page separates the supplied hosted service profile, previously evaluated deployments, current repository contracts and pending changes. It does not report a new deployment executed while building this site.
+**Reviewed: 2026-12-08.** This page separates the supplied hosted service
+profile, the current repository contracts and the boundaries observed in the
+most recent validation. It records one executed deployment and does not
+generalize that result to every later image or configuration.
 
 ## Deployment profiles are not interchangeable
 
 | Profile | What the guide describes | Boundary |
 | --- | --- | --- |
-| Hosted EnMaaS | Supplied model IDs, authentication, API dialects, 10 MiB body limit and client configuration snapshot | No new live inference or client compatibility test was run for these docs. Your endpoint/key/access are supplied by your service administrator. |
-| OpenShift / Helm | Chart `2475993`, rendered values/resources and its default digest pins | Earlier OpenShift service/CLI evaluations do not prove every default chart management or revocation path. Run a fresh deployment acceptance test for your chosen images. |
-| RHEL / Podman | Mini `ef48c9b`, its published-image single-server installer and operational helpers | Published Mini MaaS/PriceTag images differ from canonical Helm repositories. Prior RHEL validation applies to its recorded image/configuration set. |
-| CLI current baseline | `488e311`, containing CLI PRs #1 and #2 | Optional bulk-key creation still has operator-owned behavior. The ownership correction is in PR #3. |
-| Repaired evaluation candidates | Locally built service fixes and the CLI ownership-fix branch | An evaluation using local repairs is not evidence that a released canonical image contains those repairs. |
+| Hosted EnMaaS | Supplied model IDs, authentication, API dialects, body limit and client configuration snapshot | The docs do not claim a fresh hosted inference or client test. Your endpoint, key and access come from your service administrator. |
+| OpenShift / Helm | Chart `ddbe7fe`; `helm lint` and `helm template` with the guide's example values | Rendering proves the chart contract, not onboarding, accounting or offboarding in a live cluster. Run the acceptance sequence on the target. |
+| RHEL / Podman | Mini `ad35641`, published-image PriceTag profile, executed 2026-12-08 on RHEL 9.8 | One real-provider deployment with the digests below. A later image set or configuration needs its own validation. |
+| CLI | `e7168bf`, including the gateway-catalog, bulk key-ownership and integration-smoke merges | The offline suite and this deployment's command matrix passed; hosted and every self-hosted configuration still need their own checks. |
 
-## Image and feature gates
+## Image alignment at this review
 
-Helm currently selects `quay.io/modden/enmaas-maas-api` from `redhat-et/maas-api` and `quay.io/redhat-et/pricetag-metering`. Mini's published profile selects different MaaS/standalone-metering image repositories. Both profiles use a reviewed Praxis image; that alone does not align their remaining contracts. Read exact digests and revision labels from the corresponding source, rather than copying this table as an image lock file.
+Helm `ddbe7fe` and Mini `ad35641` select the same digests for the gateway
+profile:
 
-At this review:
+| Component | Digest |
+| --- | --- |
+| Praxis | `sha256:240bcdaa73f4ca81a670dc0451db3072aa5190eca71f2af13c5ddfb75e49abdc` |
+| MaaS (`enmaas-api`, revision `b169f5a`) | `sha256:cadfb155250de3db167888f82eb532122aa7b4e0ad55f9c22a849b61eb295878` |
+| PriceTag metering (revision `20fa704`) | `sha256:2b158902213be0350049643d228fe7ca22ad54a9fe85b4aa306b48f642d0dce0` |
+| PostgreSQL (`hi/postgresql`) | `sha256:52e9435300b2fe89f8534e03e86d54179b86a1a4ca29a9c4bd426b000958a4b9` |
 
-- [PriceTag PR #149](https://github.com/redhat-et/pricetag-metering/pull/149) merged, but a historical merge alone does not prove that later canonical image/runtime combinations preserve every standalone account feature. [PriceTag PR #172](https://github.com/redhat-et/pricetag-metering/pull/172) restores the standalone account controls evaluated during alignment and remains separate work.
-- [MaaS API PR #3](https://github.com/redhat-et/maas-api/pull/3) addresses the bulk user-key revocation route needed by the evaluated lifecycle. Do not treat account deactivation as complete when key revocation fails.
-- Mini's [metering alignment PR #81](https://github.com/redhat-et/enmaas-mini/pull/81) and [MaaS alignment PR #82](https://github.com/redhat-et/enmaas-mini/pull/82) are draft qualification work, not the normal published installation path.
-- [CLI PR #3](https://github.com/redhat-et/enmaas-cli/pull/3) changes bulk key creation to per-user tracked issuance. Until your selected revision contains that fix, avoid the bulk-key path for recipient onboarding.
+Identical images are a prerequisite, not proof of identical behavior. The
+published MaaS image is now the upstream Go API; the installer's verified
+revision list is the gate for private MaaS HTTPS. Helm's chart sets a different
+partner key group (`enmaas`) than Mini's standalone metering
+(`system:authenticated`), so identity and authorization checks must be repeated
+per profile.
 
-These are dated source-status notes, not permanent release requirements. Before deploying, check whether the relevant changes have merged, been published and passed the intended runtime profile. A merged PR is only one of those gates.
+## Observed standalone boundaries
+
+These were reproduced against Mini's published profile on 2026-12-08. They are
+configuration boundaries of this profile, not universal PriceTag behavior:
+
+| Area | Observation |
+| --- | --- |
+| MaaS access | The standalone MaaS service listens on loopback over HTTPS with its own CA. Clients need an SSH tunnel, `https://`, and that CA; a plain-HTTP request returns `400 Client sent an HTTP request to an HTTPS server`. |
+| Partner API | `users`, `usage user`, `usage report` and `models list` return `503 partner API authentication is not configured`. Do not plan onboarding through those CLI commands on this profile. |
+| Policy API | `policy decide` returns `401 unauthorized` with the management secret; it needs a policy-service bearer that this profile does not expose by default. |
+| Gateway health | The gateway does not serve `/healthz` or `/readyz`. Use the metering service for `enmaas health` and `enmaas ready`. |
+| Admin quota view | `quota me` for the `admin` key reports `exempt:false, enforced:true`. Admin exemption should not be described as applying to the quota view without checking the deployed revision. |
+| Key creation errors | The CLI can report an unconfirmed mutation for a deterministic `400` (for example an expiry above the 90-day maximum). Always list keys before retrying; the server rejected the write in the validated case. |
+
+The user-facing fixes and exact commands are in [Use the EnMaaS CLI](../use/cli.md)
+and [Deploy on RHEL with Podman](../deploy/rhel.md).
 
 ## Qualification boundaries
 
-Historical RHEL work exercised isolated real service containers and CLI workflows. Some image-alignment checks used local service repairs. Historical OpenShift work and the CLI source repository retain their own capability/testing records. This site links those records rather than labeling an untested combination production-ready.
-
-For each new target, record source commits, image digests, platform version, backend modes, TLS and provider configuration. Verify users, budgets, usage, key ownership and revocation, not just pod/container health. [Deployment validation](../deploy/validation.md) gives the sequence.
+Record source commits, image digests, platform version, backend modes, TLS and
+provider configuration for each target. Verify users, budgets, usage, key
+ownership and revocation, not just container health.
+[Deployment validation](../deploy/validation.md) gives the acceptance sequence.
