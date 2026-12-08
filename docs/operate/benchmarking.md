@@ -17,10 +17,15 @@ Keep real provider credentials off this host. AWS users can follow
 and verification, then return here before installing the real-provider profile.
 
 On your **workstation**, [get the reviewed Mini checkout](../quickstarts/common/checkout.md),
-then complete only **Set the connection** and **Copy the checkout** in the
+then complete only **Set the connection** in the
 [PriceTag quickstart](../quickstarts/remote-gateway-pricetag/README.md#1-set-the-connection).
-Use the dedicated benchmark host for `RHEL_HOST`. Stop before the quickstart's
-installation step; install the mock fixture below instead.
+Use the dedicated benchmark host for `RHEL_HOST`. Before opening SSH to copy
+the checkout, verify that gateway's host fingerprint through a trusted channel,
+as described in the [AWS deployment guide](../deploy/aws.md#3-install-the-gateway).
+Stop if the fingerprint cannot be verified or does not match.
+
+After verification, complete **Copy the checkout** in the PriceTag quickstart.
+Stop before its installation step; install the mock fixture below instead.
 
 Connect from that same workstation shell:
 
