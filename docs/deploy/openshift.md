@@ -4,7 +4,7 @@ Run these steps from a **cluster administrator workstation** with `oc`, Helm and
 
 !!! warning "Infrastructure readiness is only the first gate"
 
-    The chart's default image set and the RHEL standalone profile differ. Current standalone account-management and key-revocation caveats are listed on the [compatibility page](../operate/compatibility.md). Do not interpret `helm test` as proof that onboarding, accounting or offboarding works with every image set.
+    The chart and Mini's published RHEL profile currently select the same Praxis, MaaS and PriceTag digests. Their identity groups and management surfaces still differ, and those boundaries are listed on the [compatibility page](../operate/compatibility.md). Do not interpret `helm test` as proof that onboarding, accounting or offboarding works with every configuration.
 
 ## 1. Review the target and source
 
@@ -16,12 +16,12 @@ oc config current-context
 # Clone into a new directory, then inspect the reviewed source.
 git clone https://github.com/redhat-et/enmaas-helm.git
 cd enmaas-helm
-git checkout --detach 24759932ddb4ef99e0b5cbb58e87ec59333c69d4
+git checkout --detach ddbe7fe367843112201dfb8b638fe84e2aedc089
 NAMESPACE=enmaas
 oc create namespace "$NAMESPACE"
 ```
 
-Stop if the context or namespace is not the intended target. The commit above anchors this documentation's chart contract; use a newer revision only after reviewing its values, images and migrations. Namespace creation is unnecessary if your platform team has already provisioned it.
+Stop if the context or namespace is not the intended target. The commit above anchors this documentation's chart contract; use a newer revision only after reviewing its values, images and migrations. Namespace creation is unnecessary if your platform team has already provisioned it. At `ddbe7fe`, `helm lint` and `helm template` succeed with this page's example values and render the Praxis, `enmaas-api` and `pricetag-metering` digests listed on the compatibility page.
 
 ## 2. Create the provider Secret
 
@@ -94,4 +94,4 @@ Follow [users, keys and budgets](../operate/users-budgets.md) using credentials 
 
 If a configured management endpoint is absent or key revocation fails, stop onboarding and resolve the image contract described on the compatibility page. Do not work around it by exposing trusted MaaS interfaces publicly or issuing every key under an administrator identity.
 
-For external PostgreSQL, network policies, multiple providers and QoS, start with the chart's [reviewed examples](https://github.com/redhat-et/enmaas-helm/tree/24759932ddb4ef99e0b5cbb58e87ec59333c69d4/examples). Review backup, TLS, egress and service-account permissions before enabling those options.
+For external PostgreSQL, network policies, multiple providers and QoS, start with the chart's [reviewed examples](https://github.com/redhat-et/enmaas-helm/tree/ddbe7fe367843112201dfb8b638fe84e2aedc089/examples). Review backup, TLS, egress and service-account permissions before enabling those options.

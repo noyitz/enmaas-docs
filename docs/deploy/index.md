@@ -10,9 +10,18 @@ Deploy the same service roles on OpenShift or RHEL: Praxis routes inference, Maa
 | Public entry points | Gateway and dashboard HTTPS hosts | HTTPS on port 8443 by default |
 | Database | Bundled PostgreSQL or managed external databases | Local PostgreSQL container or explicit external database mode |
 | Image compatibility | Chart's reviewed digest pins | Mini installer's reviewed published image/revision pairs |
+| Disposable test host | Existing cluster or a new cluster | RHEL VM, including the [AWS test host](aws.md) helper |
 
 [Deploy on OpenShift](openshift.md){ .md-button .md-button--primary }
 [Deploy on RHEL](rhel.md){ .md-button }
+[AWS test host](aws.md){ .md-button }
+
+## Smaller and alternative profiles
+
+The single-server installer covers more than the PriceTag profile described
+here. The [deployment methods](../deployment-methods.md) page compares the
+all-in-one Praxis gateway, the remote HTTPS/JWT gateway, the PriceTag profile
+and optional vLLM inference, with links to each guide.
 
 ## Before installation
 
@@ -20,10 +29,20 @@ Have an administrator-approved target, DNS/TLS plan, provider credentials and ac
 
 The initial configuration is a starting point, not a capacity or availability guarantee. A single RHEL host and the bundled database are failure domains you must plan for. An OpenShift installation still needs database and provider capacity planning.
 
-!!! warning "Check the image profile before onboarding users"
+!!! warning "Image identity is not the whole contract"
 
-    Helm and Mini currently pin different MaaS and PriceTag image repositories. A shared product name does not make the images interchangeable. Standalone management and bulk-revocation compatibility work remains separate from core gateway health. Read [compatibility and evidence](../operate/compatibility.md) and qualify the exact image set before issuing credentials.
+    At this review, Helm and Mini pin the same Praxis, MaaS and PriceTag
+    digests. That alignment does not make their identity groups, management
+    endpoints or enabled features interchangeable. Read
+    [compatibility and evidence](../operate/compatibility.md) and qualify the
+    exact image and configuration set before issuing credentials.
 
 ## What this documentation verifies
 
-The OpenShift recipe is checked against the chart's values and rendered resources. The RHEL recipe follows the existing published-image installer and its validation assets. Historical OpenShift/RHEL evaluations inform the procedures, but building these docs does not execute a fresh deployment. [Deployment validation](validation.md) explains the acceptance checks to run on your own target.
+The OpenShift recipe is checked against chart `ddbe7fe` with `helm lint` and
+`helm template`. The RHEL recipe follows the published-image installer at Mini
+`ad35641` and was executed on a fresh RHEL 9.8 host on 2026-12-08, including a
+real-provider completion, key lifecycle and quota read. That run is evidence for
+the recorded digest and configuration set, not for every later image. See
+[Deployment validation](validation.md) for the acceptance checks to run on your
+own target.

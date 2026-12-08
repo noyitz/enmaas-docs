@@ -4,9 +4,9 @@ The guides are checked against the following reviewed source snapshots. Source r
 
 | Source | Reviewed revision / scope | Used for |
 | --- | --- | --- |
-| [enmaas-helm](https://github.com/redhat-et/enmaas-helm/tree/24759932ddb4ef99e0b5cbb58e87ec59333c69d4) | `2475993` | Chart values/schema, OpenShift Routes, secret names, health checks, security defaults and image inventory |
-| [enmaas-mini](https://github.com/redhat-et/enmaas-mini/tree/ef48c9b83dce8ab82357ed85de532b86788aeab3) | `ef48c9b` | Published single-server installer, private CA, rootless units, provider inputs and management helpers |
-| [enmaas-cli](https://github.com/redhat-et/enmaas-cli/tree/488e3115ef16cda777a805227c2baaa155fec703) | `488e311` | Commands, authentication, caller identity, custom CA, gateway discovery and validation discipline |
+| [enmaas-helm](https://github.com/redhat-et/enmaas-helm/tree/ddbe7fe367843112201dfb8b638fe84e2aedc089) | `ddbe7fe` | Chart values/schema, OpenShift Routes, secret names, health checks, security defaults and image inventory |
+| [enmaas-mini](https://github.com/redhat-et/enmaas-mini/tree/ad35641) | `ad35641` | Published single-server installer, private CA, rootless units, provider inputs and management helpers |
+| [enmaas-cli](https://github.com/redhat-et/enmaas-cli/tree/e7168bf3fc48f2e7e8740528acf9a715b48d871e) | `e7168bf` | Commands, authentication, caller identity, custom CA, gateway discovery and validation discipline |
 | Supplied hosted-service profile | Reviewed 2026-12-02 | Three hosted model IDs, dialects, authentication, request/context limits and known response behavior |
 | Supplied client configuration snapshot | Reviewed 2026-12-02 | Six client recipes and sanitized JSON/TOML downloads; version scope is stated on each page |
 

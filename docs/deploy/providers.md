@@ -4,13 +4,16 @@ Gateway model IDs map to explicit upstream connections. A model name does not co
 
 ## OpenShift
 
-Enable the desired provider in your Helm values and reference a pre-created Secret. The chart supports OpenAI, Anthropic, Vertex and custom upstream definitions. Copy the structure from its [reviewed examples](https://github.com/redhat-et/enmaas-helm/tree/24759932ddb4ef99e0b5cbb58e87ec59333c69d4/examples), keeping credentials outside values files.
+Enable the desired provider in your Helm values and reference a pre-created Secret. The chart supports OpenAI, Anthropic, Vertex and custom upstream definitions. Copy the structure from its [reviewed examples](https://github.com/redhat-et/enmaas-helm/tree/ddbe7fe367843112201dfb8b638fe84e2aedc089/examples), keeping credentials outside values files.
 
 Check each provider's host, TLS/SNI, port, Secret key name, API dialect and model inventory. A Chat Completions route does not guarantee that the same backend accepts Responses or Anthropic Messages. Run a request for every enabled dialect and exact model alias after installation. Do not enable all example models without confirming provider-account access and applicable limits.
 
 ## RHEL: external OpenAI-compatible or Messages upstream
 
-On a fresh gateway host, prepare an administrator-owned `0600` provider-key file and replace both example provider URLs. An external upstream is a backend, not your new gateway's public address:
+On a fresh gateway host, complete the [reviewed checkout](rhel.md#1-review-the-installer)
+and [private MaaS TLS bundle preparation](rhel.md#3-create-the-internal-maas-tls-bundle),
+then prepare an
+administrator-owned `0600` provider-key file and replace both example provider URLs. An external upstream is a backend, not your new gateway's public address:
 
 ```bash
 sudo scripts/pricetag/install --hostname gateway.example.com \
@@ -18,6 +21,7 @@ sudo scripts/pricetag/install --hostname gateway.example.com \
   --external-openai-url https://provider.example.com/v1 \
   --external-messages-url https://provider.example.com \
   --external-key-file /root/external.key \
+  --maas-tls-bundle /root/maas-tls \
   --image-mode published --no-sample-users --non-interactive --yes
 ```
 
