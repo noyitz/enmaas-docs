@@ -57,7 +57,7 @@ also consume CPU and bandwidth. Token counts in a usage event do not measure byt
 
 ## Qualify a size
 
-Use [benchmark instructions](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/external-services/benchmark.md) with
+Use the [benchmarking guide](../../operate/benchmarking.md) with
 representative identities, payload sizes, response-duration tails and retained
 usage data. Keep the generator on a separate host for an AWS capacity claim.
 

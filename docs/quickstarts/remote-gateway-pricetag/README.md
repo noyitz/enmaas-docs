@@ -58,7 +58,7 @@ SSH_OPTS=(-o IdentitiesOnly=yes -o ForwardAgent=no -i "$SSH_KEY")
 )
 ```
 
-For [manual installation](manual.md) or [mock benchmarks](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/pricetag-perf.md),
+For [manual installation](manual.md) or [mock benchmarks](../../operate/benchmarking.md),
 stop here and follow that guide.
 Otherwise continue below.
 
@@ -100,7 +100,7 @@ the same `20fa704` revision for validation; see [image options](images.md).
 | `--monthly-usd 10` | Set the default per-user monthly allowance. |
 | `--non-interactive --yes` | Disable prompts, including when SSH allocates a terminal; see [headless installation](headless.md). |
 | `--image-mode source` | Build the reviewed PriceTag source `20fa704` (MaaS stays published); source mode is pinned to the reviewed tree; see [image options](images.md). |
-| `--mode mock` | Use synthetic providers for [benchmarks](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/pricetag-perf.md). Creates a temporary local MaaS TLS bundle under `/run` after confirmation when none is supplied. |
+| `--mode mock` | Use synthetic providers for [benchmarks](../../operate/benchmarking.md). Creates a temporary local MaaS TLS bundle under `/run` after confirmation when none is supplied. |
 | `--maas-database-url-file PATH` | Use an existing external MaaS database; see [external PostgreSQL](external-database.md). |
 | `--metering-database-url-file PATH` | Use an existing external metering database; both database flags are required together. |
 | `--oidc-config PATH` | **Unavailable at this baseline**; see [OIDC qualification blockers](external-auth.md#browser-sign-in-with-oidc). |
@@ -223,7 +223,7 @@ Send: **“Reply with just: gateway works.”** In the admin dashboard, select A
 Accounting may take a few seconds; free models record zero USD. The default
 allowance is per user. View and change overrides
 in **Administration → User quota**; the [user helper](users.md) uses the same service API.
-For budget-denial testing, use the separate [mock quota probe](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/pricetag-perf.md#usd-quota-probe).
+For budget-denial testing, use the separate [mock quota probe](https://github.com/redhat-et/enmaas-mini/blob/ad356416fc127181139854c35070786818f05a4a/docs/testing/pricetag-perf.md#usd-quota-probe).
 
 [Manual configuration and saved launcher](clients.md) ·
 [OpenCode Desktop setup](clients.md#opencode-desktop).
@@ -291,7 +291,7 @@ a denied request automatically.
 
 [Providers](providers.md) · [Users, keys and budgets](users.md) ·
 [Management CLI and API](management-api.md) ·
-[Manual installation](manual.md) · [Mock benchmarks](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/pricetag-perf.md)
+[Manual installation](manual.md) · [Benchmarking](../../operate/benchmarking.md)
 
 **Pilot limits:** keep this host restricted to trusted administrators. MaaS
 management stays private. Keys expire within 90 days; revoking a key does not
