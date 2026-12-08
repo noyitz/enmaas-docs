@@ -1,13 +1,56 @@
-:root { --md-primary-fg-color: #a41424; --md-primary-fg-color--light: #c12838; --md-primary-fg-color--dark: #76101c; }
-[data-md-color-scheme="slate"] { --md-primary-fg-color: #901528; --md-accent-fg-color: #ff7c89; }
+/* Red Hat fonts (SIL OFL 1.1, RedHatOfficial/RedHatFont@6bb1048), self-hosted: no third-party font requests. */
+@font-face { font-family: "Red Hat Display"; src: url("fonts/RedHatDisplay-VF.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Red Hat Text"; src: url("fonts/RedHatText-VF.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Red Hat Text"; src: url("fonts/RedHatText-Italic-VF.woff2") format("woff2"); font-weight: 300 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "Red Hat Mono"; src: url("fonts/RedHatMono-VF.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+:root { --md-text-font: "Red Hat Text"; --md-code-font: "Red Hat Mono"; }
+/* Red Hat brand colors from the Red Hat Design System tokens:
+   red-50 #ee0000, red-60 #a60000, red-40 #f56e6e. */
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #ee0000;
+  --md-primary-fg-color--light: #f56e6e;
+  --md-primary-fg-color--dark: #a60000;
+  --md-primary-bg-color: #fff;
+  --md-primary-bg-color--light: rgba(255, 255, 255, 0.7);
+  /* #ee0000 text on white is 4.0:1; red-60 meets 4.5:1 for links and the active nav item. */
+  --md-typeset-a-color: #a60000;
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #a60000;
+  --md-accent-fg-color--transparent: rgba(166, 0, 0, 0.1);
+  --md-accent-bg-color: #fff;
+  --md-accent-bg-color--light: rgba(255, 255, 255, 0.7);
+}
+
+/* Plain #ee0000 text on the dark background is below 4.5:1 contrast, so use
+   the lighter brand red for links and accents in dark mode. */
+[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
+  --md-typeset-a-color: #f56e6e;
+}
+
+[data-md-color-scheme="slate"][data-md-color-accent="custom"] {
+  --md-accent-fg-color: #f56e6e;
+  --md-accent-fg-color--transparent: rgba(245, 110, 110, 0.1);
+}
+
+[data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary):not(:hover):not(:focus) { color: #f56e6e; border-color: #f56e6e; }
+/* Material fills hovered/focused buttons with the accent (#f56e6e in dark mode); white on it is below 4.5:1, so use near-black text. */
+[data-md-color-scheme="slate"] .md-typeset .md-button:is(:hover, :focus) { color: #151515; }
+
+.md-header__button.md-logo img {
+  height: 1.6rem;
+  width: auto;
+}
+.md-header__title, .md-typeset h1, .md-typeset h2, .md-typeset h3 { font-family: "Red Hat Display", var(--md-text-font-family); }
 .md-grid { max-width: 76rem; }
 .md-typeset h1 { font-weight: 750; letter-spacing: -.035em; color: var(--md-default-fg-color); }
 .md-typeset h2 { font-weight: 650; letter-spacing: -.02em; }
 .enmaas-hero { padding: 1.2rem 0 1.8rem; border-bottom: 1px solid var(--md-default-fg-color--lightest); margin-bottom: 1.5rem; }
 .enmaas-hero h1 { font-size: clamp(2rem, 4.4vw, 3.8rem); line-height: 1.1; max-width: 17ch; margin: .4rem 0 1rem; }
 .enmaas-hero p { max-width: 51rem; font-size: 1rem; }
-.enmaas-eyebrow { color: var(--md-primary-fg-color); text-transform: uppercase; font-size: .72rem !important; letter-spacing: .13em; font-weight: 750; }
-[data-md-color-scheme="slate"] .enmaas-eyebrow { color: #ff9ca6; }
+.enmaas-eyebrow { color: #a60000; text-transform: uppercase; font-size: .72rem !important; letter-spacing: .13em; font-weight: 750; }
+[data-md-color-scheme="slate"] .enmaas-eyebrow { color: #f56e6e; }
 .md-typeset .grid.cards > ul > li { border-radius: .45rem; }
 .md-typeset table:not([class]) { font-size: .72rem; }
 .md-typeset code { overflow-wrap: anywhere; }

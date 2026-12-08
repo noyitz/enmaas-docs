@@ -9,6 +9,8 @@ use_directory_urls: true
 theme:
   name: material
   custom_dir: overrides
+  logo: assets/images/redhat-fedora-white.svg
+  favicon: assets/images/redhat-favicon.svg
   font: false
   features:
     - navigation.tabs
@@ -25,14 +27,14 @@ theme:
     - media: '(prefers-color-scheme: light)'
       scheme: default
       primary: custom
-      accent: red
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
     - media: '(prefers-color-scheme: dark)'
       scheme: slate
       primary: custom
-      accent: red
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
