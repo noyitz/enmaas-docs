@@ -18,7 +18,8 @@ Quadlets, and start and verify the systemd user service.
 
 ## 1. Transfer the administrator deployment bundle
 
-Start in the reviewed repository checkout on the administrator's workstation.
+First [get the reviewed EnMaaS Mini checkout](../common/checkout.md) on the
+administrator's workstation and run the following commands from its root.
 You need SSH access to an administrator account with `sudo` on RHEL. Its public
 key must already be authorized on the server; the private key stays on your
 workstation. Git is not required on RHEL.

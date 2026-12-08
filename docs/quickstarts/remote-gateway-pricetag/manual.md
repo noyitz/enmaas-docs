@@ -120,7 +120,10 @@ endpoints, discovery diagnostics, protected-file automation and replacement.
 
 On the real host, export the provider configuration. Set `GATEWAY_HOST` to the
 DNS name clients will use, or the VM public IP for the initial IP-bound test.
-The TLS certificate includes that name and localhost.
+The TLS certificate includes that name and localhost. After returning to the
+workstation shell, set `GATEWAY_HOST` there to this **same** selected DNS name or
+IP before continuing with dashboard/client setup. Changing it in SSH does not
+update the workstation variable.
 
 ```console
 GATEWAY_HOST='gateway.example.invalid'

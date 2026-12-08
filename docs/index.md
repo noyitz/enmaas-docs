@@ -5,8 +5,8 @@
 
 Connect applications and coding clients to model providers through a common API gateway. EnMaaS brings together API keys, usage accounting, budgets, and administration on OpenShift or a single RHEL host.
 
-[Make your first request](use/quickstart.md){ .md-button .md-button--primary }
-[Choose a deployment](deploy/index.md){ .md-button }
+[Choose a deployment](deploy/index.md){ .md-button .md-button--primary }
+[Use EnMaaS](use/quickstart.md){ .md-button }
 
 </div>
 
@@ -47,15 +47,3 @@ Connect applications and coding clients to model providers through a common API 
     [Follow the Podman guide](deploy/rhel.md)
 
 </div>
-
-## Know which profile you are using
-
-| Profile | Who configures it | What to expect |
-| --- | --- | --- |
-| Existing hosted service | Your service administrator | Your assigned endpoint, user key, models, policies, and [hosted-model behavior](use/limits.md). |
-| OpenShift deployment | Your cluster/platform team | Helm-managed services and provider routes chosen by your values and image revisions. |
-| RHEL deployment | Your host administrator | The published EnMaaS Mini single-server profile with its own reviewed image set. |
-
-Examples use `api.example.com`, `dashboard.example.com`, and `gateway.example.com:8443`. Replace them with the endpoints provided by your administrator. These domains do not run EnMaaS.
-
-Hosted model IDs and limits describe the supplied service profile. Deploying the software does not grant access to those upstream models or automatically reproduce that service's catalog. See [compatibility and evidence](operate/compatibility.md) before selecting images or relying on a capability.

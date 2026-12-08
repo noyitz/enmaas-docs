@@ -1,89 +1,42 @@
 # External sign-in and supplied TLS
 
-Optional inputs for a **fresh gateway installation**. Configure these on the
-gateway host before running the [installer](README.md#3-install). They do not
-install an identity provider or request certificates.
+Supplied public gateway certificates are supported on a fresh installation.
+Browser OIDC sign-in has no qualified installation path at the reviewed Mini
+`ad35641` baseline. Use the normal API-key browser login for this profile.
 
 ## Browser sign-in with OIDC
 
-The default published PriceTag image predates OIDC support and is rejected when
-`--oidc-config` is supplied. Use a reviewed compatible source revision; the
-local integration deployment exercised
-[2281e1a](https://github.com/Ladas/pricetag-metering/commit/2281e1a84bfc3b998e7db36bc01bae88130bfcdd).
-Other revisions need their own login, authorization and logout checks.
+!!! warning "OIDC is unavailable at this baseline"
 
-1. Register a confidential client with your HTTPS OIDC issuer. Allow exactly
-   `https://gateway.example.com:8443/oauth/callback` as its redirect URI and
-   `https://gateway.example.com:8443/login` as the post-logout redirect. Do not use wildcard redirects.
-2. Create a root-owned credential file. Enter the actual client secret through
-   the editor, never a shell argument or a committed configuration:
+    Do not add `--oidc-config` or substitute the historical OIDC source revision
+    into the quickstart. Keep the required private MaaS TLS bundle and the
+    published-image profile described in the [installer guide](README.md).
 
-   ```console
-   sudo install -m 600 /dev/null /root/gateway-oidc.json
-   sudoedit /root/gateway-oidc.json
-   ```
+An earlier local integration exercised the Ladas fork's
+[2281e1a candidate](https://github.com/Ladas/pricetag-metering/commit/2281e1a84bfc3b998e7db36bc01bae88130bfcdd).
+That is historical integration evidence, not an installable recipe for this
+baseline: Mini fetches metering source from `redhat-et/pricetag-metering`, which
+does not serve that commit, and its verified MaaS TLS revision list excludes
+the candidate. Combining it with `--maas-tls-bundle` is rejected. The default
+published image is not qualified for OIDC either.
 
-   ```json
-   {
-     "issuer_url": "https://identity.example.com/realms/gateway",
-     "client_id": "gateway",
-     "client_secret": "REPLACE_IN_PRIVATE_FILE"
-   }
-   ```
-
-   For a private issuer CA, add `"ca_file": "/root/issuer-ca.pem"` (root-owned,
-   not writable by other users). Optional `issuer_private_ip` maps the issuer's
-   DNS name to an RFC1918 IPv4 address inside the metering container; HTTPS still
-   validates the issuer's DNS identity. Never put a CA signing key on the gateway.
-3. Add these options to your installer command, alongside your normal provider
-   options and credentials:
-
-   ```console
-   --image-mode source \
-   --metering-revision 2281e1a84bfc3b998e7db36bc01bae88130bfcdd \
-   --oidc-config /root/gateway-oidc.json
-   ```
-
-The tested PriceTag revision expects the immutable issuer UUID in the `rhatUUID`
-claim, with the profile/email claims it consumes. The test Keycloak realm maps its
-internal user ID to `rhatUUID`; configure the equivalent mapping for another
-issuer. Email or a display name is not an identity substitute. Provision that
-same UUID in PriceTag before login. Recreating an issuer requires deliberate
-identity reconciliation, not matching old accounts by email.
-
-Only GET `/oauth/login` and GET `/oauth/callback` are added to the public route
-allowlist. PriceTag validates OIDC and owns the browser session; development,
-test-login and claims-debug modes stay disabled. Inference continues to use MaaS
-keys. SSO does not grant an administrator role or create an inference key.
+A future OIDC recipe requires a reachable, reviewed source revision supporting
+both OIDC and `MAAS_API_CA_FILE`, a matching installer revision, and fresh login,
+role, logout and inference checks. Do not remove MaaS TLS to bypass those gates.
 
 ## Register an issuer identity
 
-The tested partner-API contract uses an **immutable issuer UUID**, not a display
-name. As an administrator, verify the UUID in your issuer before provisioning it.
-Prepare a root-owned mode-0600 JSON profile with this shape:
+Issuer registration is also deferred until that compatible deployment exists.
+For future qualification, the tested identity contract uses an immutable issuer
+UUID in `rhatUUID`, with the required profile/email claims. Email and display
+names are not identity substitutes. Recreating an issuer requires deliberate
+identity reconciliation. Browser SSO does not itself grant a PriceTag role or
+issue an inference key.
 
-```json
-{
-  "user_id": "00000000-0000-4000-8000-000000000001",
-  "tags": {
-    "email": "bob@example.test",
-    "first_name": "Bob",
-    "last_name": "Example"
-  }
-}
-```
-
-Then run on the gateway host from the installed repository:
-
-```console
-sudo python3 scripts/pricetag/oidc-user --profile /root/bob-profile.json
-```
-
-This calls the loopback-only PriceTag partner API using a separate root-private
-secret. It does not expose that API publicly or accept roles in the profile.
-Manage roles, budgets and keys separately through the [management interfaces](management-api.md).
-Non-UUID subjects and automatic issuer lifecycle synchronization are not covered
-by this helper.
+Qualify exact HTTPS callback/logout URLs, protected client-secret storage,
+issuer CA trust, discovery failure behavior, ordinary-user and manager scope,
+and logout separately from key revocation. Gateway HTTPS readiness alone does
+not establish working SSO.
 
 ## Use a supplied gateway certificate
 
@@ -103,12 +56,7 @@ renewal is not automated by this option.
 
 ## Verify before enabling access
 
-- Bring the issuer up before starting PriceTag. The tested revision can start
-  without OIDC if initial issuer discovery fails; gateway HTTPS readiness alone
-  does not qualify SSO. Check `/oauth/login` and complete a browser login/logout.
-- Confirm an ordinary user cannot open administration pages and sees only their
-  own usage; verify manager scope separately.
-- Check inference with an ordinary user's MaaS key. Confirm key revocation and
-  budget denial separately from browser sign-out.
-- Keep issuer administration, partner APIs and MaaS management private. This
-  option does not configure firewall rules or qualify unrestricted public access.
+Confirm that clients validate the public gateway certificate and that ordinary
+user inference, key revocation and budget checks work. Supplying a gateway TLS
+bundle does not enable browser SSO. Keep MaaS, issuer administration and partner
+APIs private.

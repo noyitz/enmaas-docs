@@ -18,7 +18,8 @@ systemd user service.
 
 ## 1. Transfer the administrator deployment bundle
 
-Start in the reviewed repository checkout on the administrator's workstation.
+First [get the reviewed EnMaaS Mini checkout](../common/checkout.md) on the
+administrator's workstation and run the following commands from its root.
 You need SSH access to an administrator account with `sudo` on RHEL. Its public
 key must already be authorized on the server; the private key stays on your
 workstation. Git is not required on RHEL.
@@ -80,6 +81,17 @@ sudo scripts/all-in-one/install --prepare
 ```
 
 ## 3. Create provider and judge secrets
+
+Use a private, unrecorded administrator session; sudo input/session recording
+must not capture secrets. Disable tracing and automatic export before entering
+keys or running the later secret-storage `printf` commands:
+
+```console
+set +x
+set +a
+unset PRAXIS_OPENAI_KEY PRAXIS_ANTHROPIC_KEY PRAXIS_JUDGE_KEY
+sudo -v
+```
 
 Enter your secrets: paste this block and enter each API key at its prompt.
 Input is hidden. If these versioned secrets already exist, skip this step

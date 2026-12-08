@@ -40,15 +40,24 @@ key separately. The repository contains a synthetic 100-person example roster at
 `examples/pricetag/users-100.json` in this documentation repository. It contains only non-real names,
 subjects, and roles—never credentials.
 
-From a workstation with the [administrator key and CA](README.md#5-prepare-the-local-connection)
+First complete [workstation administrator access](management-api.md#prepare-workstation-administrator-access)
+to obtain the separate `$CLIENT_DIR/admin.key` and gateway CA. The ordinary-user
+connection setup alone does not create an administrator key file.
+From that workstation shell, with `jq` installed
 and a checkout of the `enmaas-docs` repository as `DOCS_REPO`, create a private
 working directory and process the roster. This example issues
 30-day keys and saves every response in a new private file:
 
 ```console
+(
+set -euo pipefail
 umask 077
-BULK_DIR=$(mktemp -d)
+BULK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pricetag-bulk.XXXXXX")
 ROSTER="$DOCS_REPO/docs/examples/pricetag/users-100.json"
+test -s "$CLIENT_DIR/admin.key"
+test -s "$CLIENT_DIR/ca.pem"
+printf 'Private results (including partial failures): %s\n' "$BULK_DIR"
+jq -c '.[]' "$ROSTER" > "$BULK_DIR/roster.jsonl"
 
 while IFS= read -r user; do
   subject=$(printf '%s' "$user" | jq -r .subject)
@@ -71,9 +80,10 @@ while IFS= read -r user; do
     --url "$GATEWAY_URL" --key-file "$CLIENT_DIR/admin.key" \
     --ca-file "$CLIENT_DIR/ca.pem" --input "$BULK_DIR/$subject.key-input.json" \
     --output "$BULK_DIR/$subject.key-result.json"
-done < <(jq -c '.[]' "$ROSTER")
+done < "$BULK_DIR/roster.jsonl"
 
 printf 'Bulk results: %s\n' "$BULK_DIR"
+)
 ```
 
 The `*.key-result.json` files contain one-time credentials. Distribute each file
@@ -82,6 +92,9 @@ needed. A transport or output failure does not prove that key issuance failed;
 inspect the server and saved response before retrying that person. For a
 resumable import, record each completed subject and key ID in a private manifest
 before advancing to the next person.
+The subshell stops on the first failed identity, budget or key operation. Keep
+its printed private directory and reconcile that person before resuming; do not
+rerun the entire roster after a partial failure.
 
 ## Change a budget
 
@@ -232,8 +245,11 @@ reported old IDs after checking their status.
 | Inspect a user’s scoped view without their key | Superadmin View / Team links; read-only impersonation with confirmed return |
 
 The default monthly allowance applies separately to each user. An individual
-allowance overrides that default. This deployment starts with an empty
-post-limit exception list, so no model bypasses the USD limit.
+allowance overrides that default. Inspect **Safety Net → Models allowed after
+the limit** before relying on USD denial. The published mock profile returned
+preconfigured exception IDs in `quota me`; an exception only works when the
+corresponding model is also configured. Clear unwanted exceptions and verify
+paid-model denial on your actual deployment.
 
 </details>
 

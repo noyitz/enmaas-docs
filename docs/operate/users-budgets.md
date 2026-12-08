@@ -85,4 +85,7 @@ The last file contains a one-time credential. Distribute it securely, then retai
 
 For a partner-managed UUID, [CLI deactivation](../use/cli.md#partner-user-administration) requires the dedicated user-management service credential. Verify inactive state and successful revocation of every tracked key. Do not interpret a partially applied response or pending revocation as completed offboarding.
 
-Direct `enmaas keys create` calls bypass managed tracking and need explicit key-ID revocation. At the documented CLI baseline, optional bulk-created keys also have the old ownership behavior; [PR #3](https://github.com/redhat-et/enmaas-cli/pull/3) proposes the correction. Bulk revocation additionally depends on the selected MaaS implementation. Test account, key, session and team/manager scope separately before relying on the workflow for access removal.
+Direct `enmaas keys create` calls bypass managed tracking and need explicit key-ID revocation. At the reviewed CLI baseline `e7168bf`, optional bulk-created keys use the
+partner user-key route, which records ownership for deactivation; the legacy
+`--maas-*` bulk flags are deprecated and ignored. This does not enable partner
+APIs on Mini's default published profile; see the [CLI endpoint matrix](../use/cli.md#minis-standalone-endpoints). Bulk revocation additionally depends on the selected MaaS implementation. Test account, key, session and team/manager scope separately before relying on the workflow for access removal.

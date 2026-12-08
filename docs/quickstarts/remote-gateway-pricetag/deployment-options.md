@@ -6,12 +6,13 @@ credentials are never inputs to the application installer.
 | Layout | Gateway services | Optional external services |
 | --- | --- | --- |
 | **One node** | Praxis, MaaS, PriceTag Metering and local PostgreSQL | External PostgreSQL |
-| **Gateway with remote services** | The same gateway and provider configuration | OIDC browser login, PostgreSQL, observability |
+| **Gateway with remote services** | The same gateway and provider configuration | PostgreSQL, observability; OIDC deferred at this baseline |
 
 Both layouts can use real providers. Mock providers and load generation are
 separate testing options. External-service integration passes local container
 checks; separate-host RHEL, restart recovery and public access still require
-qualification. Inference uses MaaS keys; OIDC authenticates browser users.
+qualification. Inference and the qualified browser login use MaaS keys.
+[OIDC qualification is blocked](external-auth.md#browser-sign-in-with-oidc) at Mini `ad35641`.
 
 ## Install the gateway
 

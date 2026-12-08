@@ -19,13 +19,13 @@ unrestricted; inbound SSH and `8443` are restricted to the address you allow.
 
 ## 1. Prepare the workstation
 
-You need AWS CLI v2, `jq`, Python 3 and SSH on the workstation that will keep
+First [get the reviewed Mini checkout](../quickstarts/common/checkout.md).
+You need AWS CLI v2, `jq`, Python 3.9+, `curl`, OpenSSL and SSH on the workstation that will keep
 the launch session. Use a named AWS CLI profile, or enter credentials at a
 hidden prompt; never pass access keys as command arguments. Root-account
 credentials are refused.
 
 ```console
-cd /path/to/enmaas-mini
 git checkout --detach ad356416fc127181139854c35070786818f05a4a
 source scripts/aws/session.sh
 
@@ -50,9 +50,9 @@ aws_test_discover
 aws_test_key
 ```
 
-`aws_test_key` writes a new ed25519 key under a dedicated private directory and
-imports only the public half into AWS. It refuses to overwrite an existing
-path. If you reuse an existing key, set `SSH_KEY` to it before `aws_test_discover`.
+`aws_test_key` writes a new ed25519 key under a dedicated private directory.
+It refuses to overwrite an existing path. The launch step imports only the
+public half into AWS. If you reuse an existing key, set `SSH_KEY` to it before `aws_test_discover`.
 
 ## 2. Plan and launch
 
@@ -88,10 +88,31 @@ instance, security group and key pair for verification.
 
 ## 3. Install the gateway
 
-Follow [Deploy on RHEL with Podman](rhel.md) from step 2 on the launched host,
-using the public address printed by `verify` as `GATEWAY_HOST`.
+The helper provisions a VM without copying the Mini checkout. In the
+**workstation launch shell**, verify the host fingerprint through a trusted
+channel and connect using this run's key:
 
-The validated flow is:
+```console
+GATEWAY_HOST="${RHEL_HOST#*@}"
+SSH_OPTS=(-o IdentitiesOnly=yes -o ForwardAgent=no -i "$SSH_KEY")
+printf 'Gateway address to use on RHEL: %s\n' "$GATEWAY_HOST"
+ssh -t "${SSH_OPTS[@]}" "$RHEL_HOST"
+```
+
+Now **on RHEL**, prepare the checkout. Workstation variables do not carry into
+SSH; enter the gateway address printed above when prompted:
+
+```console
+sudo dnf install -y git python3
+git clone https://github.com/redhat-et/enmaas-mini.git
+cd enmaas-mini
+git checkout --detach ad356416fc127181139854c35070786818f05a4a
+printf 'Gateway public IP or DNS name: '
+IFS= read -r GATEWAY_HOST
+```
+
+Continue in this **RHEL session** with the published-image installation below.
+[Deploy on RHEL](rhel.md) explains the individual steps:
 
 ```console
 # On the host, as a sudo-capable user, from the reviewed checkout.
@@ -119,19 +140,40 @@ work around it.
 
 ## 4. Validate the deployment
 
-From a workstation with the CA and an ordinary user's key:
+The install created only the administrator. Still **on RHEL**, create an
+ordinary user, then return to the workstation:
 
 ```console
-CLIENT_DIR="$HOME/.config/praxis-pricetag/YOUR_GATEWAY_HOST"
+sudo python3 scripts/pricetag/user --subject carol --name Carol \
+  --monthly-usd 5 --key-lifetime 30d --output /root/pricetag-admin/carol.key
+exit
+```
+
+Back in the **workstation launch shell**, retrieve the public CA and Carol's
+key privately with the same SSH identity. The generated EC2 RHEL login uses
+passwordless sudo. For other hosts, use your approved secret-transfer method.
+[Install the reviewed CLI](../use/cli.md#install-a-reviewed-build) before the
+`enmaas` command below:
+
+```console
+CLIENT_DIR="$HOME/.config/praxis-pricetag/$GATEWAY_HOST"
 umask 077
 mkdir -p "$CLIENT_DIR"
-ssh "$RHEL_HOST" 'sudo cat /etc/praxis-pricetag/ca.pem' > "$CLIENT_DIR/ca.pem"
+(
+  set -e
+  ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'sudo cat /etc/praxis-pricetag/ca.pem' > "$CLIENT_DIR/ca.pem"
+  openssl x509 -in "$CLIENT_DIR/ca.pem" -noout
+  ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'sudo cat /root/pricetag-admin/carol.key' > "$CLIENT_DIR/user.key"
+  test -s "$CLIENT_DIR/user.key"
+)
 
-enmaas --server "https://YOUR_GATEWAY_HOST:8443" \
+enmaas --server "https://$GATEWAY_HOST:8443" \
   --ca-file "$CLIENT_DIR/ca.pem" models public --json
 ```
 
-Then send one ordinary-user request and confirm accounting. Current OpenAI
+Stop if retrieval or certificate parsing fails. Select a model alias from the
+catalog above, replace `MODEL_ID` below, then send one ordinary-user request and
+confirm accounting. Current OpenAI
 reasoning models reject `max_tokens`; send `max_completion_tokens` instead:
 
 ```console
@@ -139,7 +181,7 @@ curl --fail --silent --show-error --cacert "$CLIENT_DIR/ca.pem" \
   -H "Authorization: Bearer $(cat "$CLIENT_DIR/user.key")" \
   -H 'Content-Type: application/json' \
   -d '{"model":"openai/MODEL_ID","messages":[{"role":"user","content":"Reply with just: gateway works"}],"max_completion_tokens":20}' \
-  "https://YOUR_GATEWAY_HOST:8443/v1/chat/completions"
+  "https://$GATEWAY_HOST:8443/v1/chat/completions"
 ```
 
 Use the [EnMaaS CLI](../use/cli.md) for quota and key operations. Mini's
@@ -148,15 +190,27 @@ SSH tunnel and supply each service's own CA and credential.
 
 ## 5. Clean up
 
-`verify` rejects extra disks and retained interfaces before cleanup. Then
+The read-only verifier below rejects extra disks and retained interfaces before
+cleanup. Unlike the session's `aws_test_verify` wrapper, it also accepts a stopped
+instance, so cleanup does not require a running host or public IP. Then
 terminate the instance, confirm its root volume and primary interface are
 deleted, and confirm the public IPv4 address is released:
 
 ```console
+(
+set -euo pipefail
+JOURNAL="$AWS_TEST_REPO/.state/$RUN_PREFIX-pricetag-real.json"
+python3 "$AWS_TEST_REPO/scripts/aws/rhel-vm" verify --region "$REGION" \
+  --account-id "$ACCOUNT" --state-file "$JOURNAL"
+INSTANCE_ID=$(jq -er --arg account "$ACCOUNT" --arg region "$REGION" \
+  --arg prefix "$RUN_PREFIX-pricetag-real" '
+  select(.AccountId == $account and .Region == $region and .Prefix == $prefix) |
+  .InstanceId | select(type == "string" and test("^i-[0-9a-f]+$"))' "$JOURNAL")
 aws ec2 terminate-instances --region "$REGION" --instance-ids "$INSTANCE_ID"
 aws ec2 wait instance-terminated --region "$REGION" --instance-ids "$INSTANCE_ID"
 aws ec2 describe-instances --region "$REGION" --instance-ids "$INSTANCE_ID" \
-  --query 'Reservations[].Instances[].{State:State.Name,Volumes:BlockDeviceMappings[].Ebs.VolumeId,Eni:NetworkInterfaces[].NetworkInterfaceId}'
+  --query 'Reservations[].Instances[].{State:State.Name,Volumes:BlockDeviceMappings[].Ebs.VolumeId,Eni:NetworkInterfaces[].NetworkInterfaceId,Address:PublicIpAddress}'
+)
 ```
 
 Optionally delete the tagged security group and imported key pair. Do not
@@ -175,13 +229,17 @@ private peer rules. The module requires an exact RHEL AMI, the intended
 12-digit account, at least one availability zone in the region, and explicit
 SSH/HTTPS source CIDRs. It refuses a caller outside the declared account.
 
+Use Terraform >=1.9 and <2. Run from the Mini checkout on your workstation,
+with the public key selected for this deployment:
+
 ```console
-cd infra/terraform/aws
+cd "$AWS_TEST_REPO/infra/terraform/aws"
 terraform init
-terraform plan -var 'account_id=YOUR_ACCOUNT_ID' -var 'group=enmaas' \
+terraform plan -var 'region=us-east-1' -var 'account_id=YOUR_ACCOUNT_ID' -var 'group=enmaas' \
   -var 'deployment_id=em-enmaas-0123456789ab' -var 'ami_id=AMI_ID' \
   -var 'ami_owner_id=AMI_OWNER_ID' -var 'availability_zones=["us-east-1a"]' \
-  -var 'ssh_cidrs=["YOUR_IP/32"]' -var 'https_cidrs=["YOUR_IP/32"]'
+  -var 'ssh_cidrs=["YOUR_IP/32"]' -var 'https_cidrs=["YOUR_IP/32"]' \
+  -var "ssh_public_key=$(cat "$SSH_KEY.pub")"
 ```
 
 The module still requires the RHEL installer to run on the host; Terraform
@@ -206,3 +264,10 @@ completion, usage attribution in `quota me`, key issue/revoke, and the
 management API boundaries listed in [the CLI guide](../use/cli.md). The
 instance was terminated after validation. This is a point-in-time result, not a
 promise that a future image set behaves identically.
+
+A separate review run on the same date exercised the published profile with
+mock inference after correcting the host-checkout handoff. It verified CA trust,
+ordinary-user inference/accounting, admin API denial and key rotation, then
+removed its AWS resources. It did not repeat real-provider connectivity or
+qualify OIDC, vLLM or Terraform. That run also observed the
+[container healthcheck mismatch](../operate/compatibility.md#observed-standalone-boundaries).

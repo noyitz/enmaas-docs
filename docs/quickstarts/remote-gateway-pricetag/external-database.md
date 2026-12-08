@@ -5,8 +5,11 @@ instead connect Praxis MaaS and PriceTag metering to two databases on an
 external PostgreSQL server that you already operate. enMAAS Mini does **not**
 create, provision, upgrade, back up, or manage that server or its databases.
 
-Use PostgreSQL **17.11**. This is the PostgreSQL version used by the bundled
-deployment and is the tested version for external databases.
+The reviewed Mini source pins the bundled PostgreSQL **17.12-fips** image by
+digest. Earlier external-database validation used **17.11**; that historical
+result does not qualify a 17.12 external server or every PostgreSQL 17 release.
+Select your external version deliberately and run both database connection,
+migration and application checks on it before onboarding users.
 
 ## Requirements
 

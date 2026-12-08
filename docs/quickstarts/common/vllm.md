@@ -52,7 +52,8 @@ quantized model size alone is not a RAM/VRAM requirement.
 
 ## 1. Transfer the deployment files
 
-From the reviewed checkout in a Bash or zsh workstation shell, select the
+First [get the reviewed EnMaaS Mini checkout](checkout.md).
+From its root in a Bash or zsh workstation shell, select the
 administrator login and key. Leave the key blank to use your SSH configuration
 or agent. For separate servers, repeat this transfer on the gateway host and
 the vLLM host:
@@ -100,11 +101,13 @@ sudo scripts/all-in-one/install --prepare
 ```
 
 On a **dedicated inference host**, skip the rest of step 2 and install vLLM in
-step 3. On the **gateway host**, skip gateway creation if Praxis is installed.
-Otherwise choose one route, in the gateway's administrator terminal:
+step 3. On the **gateway host**, select the intended upstream route below.
+If Praxis is already installed, retain its current profile and use the
+existing-gateway instructions after step 3 instead of creating it again.
 
 **Separate inference host (preferred):** enter its private address and
-port, for example `vllm-host:8000`. Permit port 8000 only from the gateway.
+port as `RFC1918_IP:8000`. Hostnames are not accepted by this helper.
+Permit port 8000 only from the gateway.
 
 ```console
 printf 'Private vLLM endpoint (IPv4:8000): '
@@ -130,9 +133,13 @@ sudo scripts/all-in-one/install --profile valkey "${VLLM_ROUTE[@]}" \
 This needs no cloud key. For disposable memory quotas, replace the block above
 with `sudo scripts/all-in-one/install --profile memory "${VLLM_ROUTE[@]}"`.
 
-For **remote-gateway**, follow [gateway installation](../remote-gateway/install.md)
-and select its Qwen option. It prepares TLS/JWT and the private gateway
-before you install inference here. No cloud key is required for Qwen.
+For a new **remote-gateway**, follow [gateway installation](../remote-gateway/install.md)
+and select its **Separate inference server** Qwen option, entering the same
+private endpoint in that guide's RHEL session. Use its co-located option only
+when inference will run on the gateway itself. It prepares TLS/JWT and the
+private gateway before you install inference here. No cloud key is required.
+
+Do not rerun a fresh installation over an existing gateway.
 
 ## 3. Install one backend
 
@@ -201,23 +208,44 @@ uses `SecurityLabelDisable` for CDI access; host SELinux remains enforcing.
 Use the pinned image for your selected backend. An administrator can override
 it with `--image NAME@sha256:DIGEST` after reviewing that release.
 
-Back on the **gateway host**, verify it. If it was installed without Qwen,
-enable the route first using the matching checkout and private endpoint:
+Return to the **gateway host**, enter `~/secure-single-server-deploy`, and
+verify the route. If the gateway was installed without Qwen, or its backend
+address changed, choose **one** update below. Enter the endpoint again in this
+session; variables set on the inference server or before a reconnect do not carry over.
+
+**Separate inference server:**
 
 ```console
+printf 'Private vLLM endpoint (IPv4:8000): '
+IFS= read -r VLLM_ENDPOINT
 sudo scripts/common/providers enable vllm --vllm-endpoint "$VLLM_ENDPOINT"
+```
+
+**Deprecated co-located inference:**
+
+```console
+sudo scripts/common/providers enable vllm
+```
+
+After a new installation or successful route update:
+
+```console
 sudo scripts/common/verify --host
 ```
 
-Omit `--vllm-endpoint` only for the deprecated co-located mode. The provider
-change is transactional and retains the existing gateway identity, secrets and
-quota state.
+Provider changes retain the existing gateway identity, secrets and quota state.
+Choose next steps for the installed profile:
 
-Next, [share the vLLM quota and configure unified models](providers.md#share-the-local-vllm-quota-across-harnesses).
-Add OpenAI, Anthropic or compatible providers there when ready.
-For all-in-one, [create ordinary user logins](../all-in-one/accounts.md) and
-follow [user setup](../all-in-one/users.md). Remote clients follow
-[HTTPS/JWT user setup](../remote-gateway/users.md).
+- **All-in-one with Valkey:** [share the vLLM quota](providers.md#share-the-local-vllm-quota-across-harnesses),
+  then configure unified models if desired.
+- **All-in-one with memory:** use [per-provider URLs](providers.md#per-provider-urls-without-unified-mode),
+  or configure unified models without the Valkey-only shared-quota step.
+- **Remote HTTPS/JWT:** use [per-provider URLs](providers.md#per-provider-urls-without-unified-mode)
+  and [remote client setup](../remote-gateway/users.md). Unified models are not
+  supported on this profile.
+
+All-in-one administrators then [create ordinary user logins](../all-in-one/accounts.md)
+on the gateway and follow [user setup](../all-in-one/users.md).
 
 ### Update an existing installation's budgets
 

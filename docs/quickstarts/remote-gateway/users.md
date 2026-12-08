@@ -4,7 +4,8 @@ Run the harness on your own machine, as an ordinary user. Its files and tools
 run there; SSH to the gateway is unnecessary. Obtain the HTTPS URL, your caller
 JWT and accepted model IDs from the administrator. Never use a provider key.
 
-Run from a reviewed checkout on your client machine with Bash, Python 3, Git,
+First [get the reviewed EnMaaS Mini checkout](../common/checkout.md) on your
+client machine. Run from its root with Bash, Python 3, Git,
 Node.js 22+ and npm. Use a user configuration without saved provider logins
 or conflicting managed settings. Keep the
 harness's normal tool approval and sandbox controls enabled.
@@ -174,8 +175,28 @@ The gateway survives your logout. The harness follows your client machine's
 normal lifecycle: resume a saved session using its own resume command, or
 use `tmux` on a remote client host if the process must survive SSH disconnects.
 
-On `401`, obtain a replacement JWT and repeat connection setup. On `429`, stop
-repeated retries and ask the administrator to
+On `401`, close the harness and obtain a replacement JWT. In the **same client
+shell**, replace the private token file that `GATEWAY` already references:
+
+```console
+set +x
+set +a
+unset PRAXIS_CALLER_JWT
+read -r -s -p 'Replacement caller JWT: ' PRAXIS_CALLER_JWT
+printf '\n'
+if [[ -n "$PRAXIS_CALLER_JWT" && -f "${CALLER_JWT:-}" && ! -L "$CALLER_JWT" ]]; then
+  printf '%s' "$PRAXIS_CALLER_JWT" > "$CALLER_JWT" && chmod 600 "$CALLER_JWT"
+else
+  printf 'Missing token or original private file; repeat steps 1 and 2 before launching.\n' >&2
+fi
+unset PRAXIS_CALLER_JWT
+```
+
+Relaunch with the existing `HARNESS` and `GATEWAY` arrays. No new temporary file
+is created. If starting a new shell, repeat **both connection setup and client
+preparation**; remove the previous temporary JWT file when closing its old shell.
+
+On `429`, stop repeated retries and ask the administrator to
 [check the shared quota and request throttle](../common/token-quotas.md#read-accounting-and-identify-a-429).
 When finished, close the harness and remove only the temporary caller file
 created above:

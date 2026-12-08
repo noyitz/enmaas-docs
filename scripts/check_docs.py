@@ -24,9 +24,9 @@ PAYLOAD = re.compile(r'(?:--data(?:-raw|-binary)?|-d)\s+\x27([^\x27]*)\x27', re.
 
 def approved_host(host, url):
     authority = url.split('://', 1)[-1].split('/', 1)[0].split('?', 1)[0]
-    label = authority.split(':')[0]
+    label = authority.rsplit('@', 1)[-1].split(':')[0]
     # Shell, template and regex examples are not literal deployment hosts.
-    if not host or PLACEHOLDER.search(authority):
+    if not host or PLACEHOLDER.search(host):
         return True
     # Single-label uppercase tokens such as GATEWAY_HOST are placeholders; a
     # dotted host is never treated as one, so real hosts cannot slip through.

@@ -4,6 +4,7 @@ These guides configure the model path after the deployment shape is chosen.
 Start with [harness configuration](harness-configuration.md), then select the
 inference or provider path and review quota behavior.
 
+- [Get the reviewed Mini checkout](checkout.md)
 - [Harness configuration through Praxis](harness-configuration.md)
 - [Private vLLM administration](vllm.md)
 - [Cloud and compatible providers](providers.md)

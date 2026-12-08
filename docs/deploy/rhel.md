@@ -78,23 +78,48 @@ sudo bash -c '
 '
 ```
 
+At this pin, Podman can show `pricetag-gateway` as `unhealthy` even while
+verified HTTPS and inference work: the bundled image checks `9901/healthy`,
+while this Praxis configuration serves health on port 9902. This is a known
+image/healthcheck mismatch, not proof of a successful deployment. Run the
+[external acceptance checks](validation.md) and track the healthcheck correction
+before depending on container-health monitoring.
+
 The local-database profile also has `pricetag-db.service`. External-database mode intentionally omits the managed local database. The source-provided `as_service` helper sets the service account's HOME, working directory and runtime bus. The units live in the systemd **user** manager, not root's ordinary `systemctl` manager. Do not run a second stack with root's separate Podman image/storage context.
 
 ## 6. Trust TLS and open the dashboard
 
 The default installer generates a private CA and a server certificate. Copy `/etc/praxis-pricetag/ca.pem` to each approved client through a trusted channel. The CA certificate is public trust material; the server private key must stay on the host. Verify its origin before trusting it.
 
-From a **workstation** with approved SSH/sudo access:
+From a **workstation Bash shell** with approved SSH/sudo access, select the
+administrator login and identity. Enter the appropriate key path (the generated `SSH_KEY` path on AWS), or
+leave it blank for SSH defaults:
 
 ```bash
 RHEL_HOST=ec2-user@gateway.example.com
+read -r -p 'SSH private-key path (Enter for SSH defaults): ' SSH_KEY
+SSH_OPTS=(-o ForwardAgent=no)
+if [[ -n "$SSH_KEY" ]]; then SSH_OPTS+=(-i "$SSH_KEY" -o IdentitiesOnly=yes); fi
 CLIENT_DIR="$HOME/.config/enmaas"
-umask 077
-mkdir -p "$CLIENT_DIR"
-ssh "$RHEL_HOST" 'sudo cat /etc/praxis-pricetag/ca.pem' > "$CLIENT_DIR/ca.pem"
-curl --fail --silent --show-error --cacert "$CLIENT_DIR/ca.pem" \
-  https://gateway.example.com:8443/login -o /dev/null
+(
+  set -e
+  umask 077
+  mkdir -p "$CLIENT_DIR"
+  CA_TMP=$(mktemp "$CLIENT_DIR/.ca.XXXXXX")
+  trap 'rm -f -- "$CA_TMP"' EXIT
+  ssh -t "${SSH_OPTS[@]}" "$RHEL_HOST" \
+    'sudo install -m 0644 /etc/praxis-pricetag/ca.pem "$HOME/enmaas-public-ca.pem"'
+  scp "${SSH_OPTS[@]}" "$RHEL_HOST:enmaas-public-ca.pem" "$CA_TMP"
+  openssl x509 -in "$CA_TMP" -noout
+  mv -- "$CA_TMP" "$CLIENT_DIR/ca.pem"
+  ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'rm -f -- "$HOME/enmaas-public-ca.pem"'
+  curl --fail --silent --show-error --cacert "$CLIENT_DIR/ca.pem" \
+    https://gateway.example.com:8443/login -o /dev/null
+)
 ```
+
+The interactive SSH command supports password-required sudo and stages only a
+public certificate. Stop on any transfer, certificate or HTTPS error.
 
 Open `https://gateway.example.com:8443/login` after installing the CA into the browser's trust store. Do not disable certificate verification. The administrator credential is saved privately under `/root/pricetag-admin/admin.key`; retrieve it through your approved secret-delivery procedure. Do not use it as an ordinary inference credential.
 
@@ -111,4 +136,7 @@ sudo python3 scripts/pricetag/user --subject carol --name Carol \
 
 Transfer the one-time key to Carol through an approved protected channel. Continue with [user operations](../operate/users-budgets.md), [client setup](../clients/index.md) and [deployment validation](validation.md). Use the HTTPS origin including `:8443` and configure the private CA in clients that need it.
 
-For external databases and optional OIDC, use the source repository's [deployment guides](https://github.com/redhat-et/enmaas-mini/tree/ad356416fc127181139854c35070786818f05a4a/docs/quickstarts/remote-gateway-pricetag). Those features have additional database/TLS or image-revision prerequisites. OIDC support in a source candidate does not imply support in the default published image.
+For [external databases](../quickstarts/remote-gateway-pricetag/external-database.md),
+prepare the additional database/TLS inputs before a fresh installation.
+[OIDC has no qualified installation path at this baseline](../quickstarts/remote-gateway-pricetag/external-auth.md#browser-sign-in-with-oidc);
+retain API-key browser login.

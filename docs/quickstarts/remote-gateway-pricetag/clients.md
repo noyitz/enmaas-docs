@@ -14,12 +14,16 @@ Choose a user key below. This saves all advertised models and a launcher;
 only the key's absolute path is written to the config.
 
 ```console
+(
+set -e
 KEY_FILE="$CLIENT_DIR/alice.key"  # Choose your user's local key file.
 umask 077
 chmod 600 "$KEY_FILE"
+CONFIG_TMP=$(mktemp "$CLIENT_DIR/.opencode.XXXXXX")
+trap 'rm -f -- "$CONFIG_TMP"' EXIT
 curl --fail --cacert "$CLIENT_DIR/ca.pem" "$GATEWAY_URL/v1/models" \
   -o "$CLIENT_DIR/models.json"
-jq --arg base "$GATEWAY_URL/v1" --arg key "{file:$KEY_FILE}" \
+jq -e --arg base "$GATEWAY_URL/v1" --arg key "{file:$KEY_FILE}" \
   --arg model "$MODEL" '
   {provider: (reduce .data[] as $m ({};
     reduce $m.praxis.apis[] as $api (. ;
@@ -44,9 +48,12 @@ jq --arg base "$GATEWAY_URL/v1" --arg key "{file:$KEY_FILE}" \
         else . end
       else . end))), disabled_providers: []} |
   .enabled_providers = (.provider | keys) |
-  .model = ((first(["praxis-openai", "praxis-anthropic"][] as $id | select(.provider[$id].models[$model]) | $id)
-    // error("Selected model is missing")) + "/" + $model)
-' "$CLIENT_DIR/models.json" > "$CLIENT_DIR/opencode.json"
+  .model = (first(["praxis-openai", "praxis-anthropic"][] as $id |
+      select(.provider[$id].models[$model]) | $id + "/" + $model)
+    // first(.provider | to_entries[] | .key as $id | .value.models | keys[] | $id + "/" + .)
+    // error("Gateway has no supported models"))
+' "$CLIENT_DIR/models.json" > "$CONFIG_TMP"
+mv -- "$CONFIG_TMP" "$CLIENT_DIR/opencode.json"
 python3 -c '
 import pathlib, shlex, sys
 directory = pathlib.Path(sys.argv[1]).resolve()
@@ -58,6 +65,7 @@ launcher.chmod(0o700)
 print("\nRun this from any project directory, without exporting variables:\n")
 print(shlex.quote(str(launcher)))
 ' "$CLIENT_DIR"
+)
 ```
 
 Run the printed launcher path from any project directory:
@@ -67,6 +75,8 @@ Run the printed launcher path from any project directory:
 ```
 
 It loads the saved config and CA without exports. Regenerate after model changes.
+If the selected model was removed, regeneration selects an available model.
+Download or catalog errors stop before replacing the saved config or launcher.
 To switch users, regenerate with another `KEY_FILE`; after rotation, replace the
 referenced key file and restart OpenCode. Keep keys outside project repositories.
 

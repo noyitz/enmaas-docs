@@ -87,8 +87,8 @@ quotas; memory and Switchyard profiles are development/evaluation paths.
 | Valkey | `127.0.0.1:8080`, `:8081` | Token usage survives; request limits reset | [Install](valkey.md) |
 | Switchyard | baseline plus `127.0.0.1:8082` | Limits and routing decisions reset | [Install](switchyard.md) |
 
-Use the selected quickstart from a reviewed checkout on the administrator's
-workstation. It transfers only the required deployment bundle into the
+First [get the reviewed EnMaaS Mini checkout](../common/checkout.md) on the
+administrator's workstation, then follow the selected quickstart from its root. It transfers only the required deployment bundle into the
 administrator's private RHEL staging directory. The scripts prepare the locked
 account, create versioned Podman secrets, install the profile, and run the host
 verification. Ordinary users never receive the bundle. Changing profiles

@@ -17,12 +17,14 @@ per-user budgets, USD spend caps, or provider billing limits.
   usage.
 
 Run as the server administrator, separately on each gateway. Use the deployed
-checkout path: `/opt/secure-single-server` for manual deployments or
-`/usr/share/secure-single-server` on the bootc image.
+checkout path. The all-in-one and remote HTTPS/JWT quickstarts stage helpers
+at `~/secure-single-server-deploy`; other manual deployments may use
+`/opt/secure-single-server`. Bootc installs them at `/usr/share/secure-single-server`.
 
 ```console
-REPO=/opt/secure-single-server
-# On bootc, set REPO=/usr/share/secure-single-server instead.
+REPO="$HOME/secure-single-server-deploy"
+# For an /opt deployment, set REPO=/opt/secure-single-server.
+# On bootc, set REPO=/usr/share/secure-single-server.
 cd "$REPO"
 ```
 

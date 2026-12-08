@@ -1,6 +1,7 @@
 # Install the remote gateway
 
-Run workstation commands from a reviewed checkout. The server needs RHEL 9/10,
+First [get the reviewed EnMaaS Mini checkout](../common/checkout.md) on your
+workstation. Run workstation commands from that checkout. The server needs RHEL 9/10,
 native amd64/arm64, sudo access, SELinux enforcing and cgroups v2. No Git
 checkout is needed on RHEL. Do not deploy both scenarios on the same host.
 The workstation needs Python 3.9+, OpenSSL and SSH/SCP. Keep issuer and TLS
@@ -73,6 +74,18 @@ Choose **one** initial provider configuration.
 
 Requires RHEL 9 x86_64: the vLLM installer refuses RHEL 10.
 
+Choose one topology. **Separate inference server (preferred):** enter its
+private IPv4 endpoint in this RHEL gateway session. Allow port 8000 only from
+the gateway:
+
+```console
+printf 'Private vLLM endpoint (IPv4:8000): '
+IFS= read -r VLLM_ENDPOINT
+PROVIDER_ARGS=(--vllm-endpoint "$VLLM_ENDPOINT")
+```
+
+**Co-located inference (deprecated):**
+
 ```console
 PROVIDER_ARGS=(--vllm)
 ```
@@ -132,8 +145,13 @@ sudo scripts/common/status
 sudo scripts/common/verify --host
 ```
 
-For local Qwen, now [install one CPU or GPU backend](../common/vllm.md#3-install-one-backend)
-in this same administrator session. For additional hosted models, use
+For **separate-server Qwen**, connect to the dedicated inference host, complete
+its [file transfer and service-account preparation](../common/vllm.md#1-transfer-the-deployment-files),
+then [install one backend](../common/vllm.md#3-install-one-backend) there using
+`--remote` and its assigned private IPv4 address. Return to the gateway for
+[route verification](../common/vllm.md#3-install-one-backend).
+For **co-located Qwen**, install the backend in this gateway administrator session
+with no `--remote` option. For additional hosted models, use
 [provider management](../common/providers.md).
 
 Expected: only `0.0.0.0:8443` is published by Praxis. Admin/Valkey ports remain
@@ -166,6 +184,21 @@ certificate. Continue with [user setup](users.md).
 
 Use `sudo scripts/common/status` and `verify --host`. For a reviewed image,
 certificate or key update, rerun the complete install command with `--replace`.
+For replacement TLS material, first validate and stage it from the **workstation**
+using the installation connection variables:
+
+```console
+scripts/remote-gateway/credentials check-tls --cert "$TLS_CERT" --key "$TLS_KEY" &&
+scp "${SSH_OPTIONS[@]}" "$TLS_CERT" "$RHEL_HOST:~/secure-single-server-deploy/material/tls.pem" &&
+scp "${SSH_OPTIONS[@]}" "$TLS_KEY" "$RHEL_HOST:~/secure-single-server-deploy/material/tls-key.pem"
+```
+
+Set `TLS_CERT` and `TLS_KEY` to the replacement paths before this block. After
+successful copies, reconnect to RHEL, `cd ~/secure-single-server-deploy`, set
+`chmod 600 material/tls-key.pem`, restore the installed profile/provider/Valkey
+arguments, and rerun the complete install command with `--replace`. Check the
+new endpoint certificate before resuming clients.
+
 Do not modify `/etc/praxis` files directly: the manifest rejects drift.
 Keep the staging directory private because it contains the server TLS key.
 

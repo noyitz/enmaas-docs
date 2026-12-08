@@ -43,6 +43,8 @@ configuration boundaries of this profile, not universal PriceTag behavior:
 | MaaS access | The standalone MaaS service listens on loopback over HTTPS with its own CA. Clients need an SSH tunnel, `https://`, and that CA; a plain-HTTP request returns `400 Client sent an HTTP request to an HTTPS server`. |
 | Partner API | `users`, `usage user`, `usage report` and `models list` return `503 partner API authentication is not configured`. Do not plan onboarding through those CLI commands on this profile. |
 | Policy API | `policy decide` returns `401 unauthorized` with the management secret; it needs a policy-service bearer that this profile does not expose by default. |
+| Container health | The published Praxis image probes `127.0.0.1:9901/healthy`, while the Mini configuration puts health/metrics on 9902. The AWS mock run showed `unhealthy` / HTTP 404 despite working verified inference. Treat the image/Quadlet healthcheck correction as an open runtime follow-up. |
+| Post-budget defaults | The published mock run returned preconfigured exception IDs in `quota me`; those IDs were not enabled models. Inspect the active Safety Net policy before asserting the exception list is empty. |
 | Gateway health | The gateway does not serve `/healthz` or `/readyz`. Use the metering service for `enmaas health` and `enmaas ready`. |
 | Admin quota view | `quota me` for the `admin` key reports `exempt:false, enforced:true`. Admin exemption should not be described as applying to the quota view without checking the deployed revision. |
 | Key creation errors | The CLI can report an unconfirmed mutation for a deterministic `400` (for example an expiry above the 90-day maximum). Always list keys before retrying; the server rejected the write in the validated case. |

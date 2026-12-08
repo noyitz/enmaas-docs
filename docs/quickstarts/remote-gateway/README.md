@@ -54,8 +54,10 @@ Using 8443 avoids changing the host's privileged-port policy.
   or USD budgets. All valid callers can use every configured model/provider.
 - Administrator-issued, expiring JWTs; no OIDC login/refresh or immediate
   per-token revocation. Emergency key rotation invalidates all callers.
-- Real-client and RHEL host qualification remain required. Switchyard and local
-  vLLM are outside this scenario.
+- Qwen can use a separate private vLLM server through `--vllm-endpoint`; the
+  co-located option is deprecated. See [installation](install.md#local-qwen-cpu-or-gpu).
+- Real-client and RHEL host qualification remain required. Switchyard is outside
+  this scenario.
 
 TLS certificates and JWT verification keys are replaced through a reviewed
 same-profile reinstall/restart. Automatic certificate renewal is not supplied.

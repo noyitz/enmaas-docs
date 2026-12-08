@@ -3,12 +3,15 @@
 Use the same RHEL gateway installer and provider-management commands as the
 [one-node quickstart](README.md). Add external service inputs before installation;
 do not put real credentials into the disposable local Podman fixture.
+OIDC has [no qualified path at Mini `ad35641`](external-auth.md#browser-sign-in-with-oidc);
+keep API-key browser login when using that baseline. The linked multi-host
+coordinator is evaluation tooling and does not remove those OIDC blockers.
 
 ## Prepare the services
 
 | Service | Required contract | Setup |
 | --- | --- | --- |
-| OIDC issuer | HTTPS discovery, confidential client, exact callback, stable issuer identity | [Gateway OIDC and supplied TLS](external-auth.md) |
+| OIDC issuer | Deferred: compatible source, MaaS TLS and installer qualification required | [Gateway OIDC and supplied TLS](external-auth.md) |
 | Gateway HTTPS | Server certificate/key matching its client and health-check names | [Supplied TLS bundle](external-auth.md) |
 | Observability | Private OTLP ingestion with role-specific client certificates; authenticated dashboards | [Observability service and gateway relay](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/external-services/observability-rhel.md) |
 | PostgreSQL | Local by default; separate MaaS and metering credentials for external databases | [External PostgreSQL](external-database.md) |
@@ -21,16 +24,15 @@ Sharing an issuer does not synchronize PriceTag roles and observability groups.
 ## Install and configure
 
 1. Prepare RHEL and copy the reviewed checkout using the [quickstart](README.md).
-2. Prepare the protected issuer and certificate inputs from
-   [external authentication](external-auth.md). Use its explicit compatible
-   metering source revision; the default published image is not assumed to
-   support this OIDC flow.
+2. Prepare any [supplied gateway certificate](external-auth.md#use-a-supplied-gateway-certificate)
+   and the separate required private MaaS bundle. Skip OIDC inputs at this
+   baseline; there is no compatible revision to select in this recipe.
 3. Run the gateway installer with those inputs. Use hidden provider prompts, or
    [headless mode](headless.md) with private key files. Configure real providers
    using [provider management](providers.md).
-4. Register immutable issuer identities with the documented SSH-admin helper.
-   Validate browser login and each role; HTTPS readiness alone does not prove
-   that issuer discovery or SSO succeeded.
+4. Create local identities and validate API-key browser login and each role.
+   Defer issuer identity registration until an OIDC-capable deployment has
+   passed the qualification described in [external authentication](external-auth.md).
 5. Install the [gateway telemetry relay](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/external-services/observability-rhel.md)
    with its own client certificate. Verify metrics, logs and inference traces in
    the [monitoring dashboards](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/external-services/monitoring.md).

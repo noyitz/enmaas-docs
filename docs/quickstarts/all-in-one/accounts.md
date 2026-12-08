@@ -7,12 +7,18 @@ already exists, skip to login. No provider key is copied to the user.
 
 ## 1. Administrator: create the login
 
-In the workstation Bash shell from the installation guide, keep `RHEL_HOST`
-and `SSH_OPTIONS` for the intended server. Supply the user's **public** SSH key:
+In a workstation Bash shell, select the **gateway** administrator login again.
+The previous vLLM setup may have selected a separate inference server; accounts
+and harnesses belong on the gateway. Supply the user's **public** SSH key:
 
 ```console
-printf 'User public SSH key absolute path: '
-IFS= read -r USER_PUBLIC_KEY
+{
+  read -r -p 'Gateway administrator login (user@host): ' RHEL_HOST
+  read -r -p 'SSH private-key path (Enter for SSH defaults): ' SSH_KEY
+  read -r -p 'User public SSH key absolute path: ' USER_PUBLIC_KEY
+}
+SSH_OPTIONS=(-o ForwardAgent=no)
+if [[ -n "$SSH_KEY" ]]; then SSH_OPTIONS+=(-i "$SSH_KEY" -o IdentitiesOnly=yes); fi
 scp "${SSH_OPTIONS[@]}" "$USER_PUBLIC_KEY" "$RHEL_HOST:~/praxis-user.pub" &&
 ssh -t "${SSH_OPTIONS[@]}" "$RHEL_HOST" 'bash -l'
 ```

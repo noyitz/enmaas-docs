@@ -10,7 +10,10 @@ Check each provider's host, TLS/SNI, port, Secret key name, API dialect and mode
 
 ## RHEL: external OpenAI-compatible or Messages upstream
 
-On a fresh gateway host, prepare an administrator-owned `0600` provider-key file and replace both example provider URLs. An external upstream is a backend, not your new gateway's public address:
+On a fresh gateway host, complete the [reviewed checkout](rhel.md#1-review-the-installer)
+and [private MaaS TLS bundle preparation](rhel.md#3-create-the-internal-maas-tls-bundle),
+then prepare an
+administrator-owned `0600` provider-key file and replace both example provider URLs. An external upstream is a backend, not your new gateway's public address:
 
 ```bash
 sudo scripts/pricetag/install --hostname gateway.example.com \
@@ -18,6 +21,7 @@ sudo scripts/pricetag/install --hostname gateway.example.com \
   --external-openai-url https://provider.example.com/v1 \
   --external-messages-url https://provider.example.com \
   --external-key-file /root/external.key \
+  --maas-tls-bundle /root/maas-tls \
   --image-mode published --no-sample-users --non-interactive --yes
 ```
 

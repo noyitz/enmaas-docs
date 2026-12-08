@@ -116,6 +116,7 @@ nav:
           - Image options: quickstarts/remote-gateway-pricetag/images.md
       - Common gateway configuration:
           - Overview: quickstarts/common/README.md
+          - Get the Mini checkout: quickstarts/common/checkout.md
           - Harness configuration: quickstarts/common/harness-configuration.md
           - Provider setup: quickstarts/common/providers.md
           - Token quota reference: quickstarts/common/token-quotas.md

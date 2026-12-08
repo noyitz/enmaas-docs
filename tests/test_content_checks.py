@@ -30,6 +30,13 @@ class ContentChecks(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(c.check_text(text, 'fixture.md'))
 
+    def test_template_port_does_not_hide_a_private_hostname(self):
+        for text in ['https://service.corp.invalid:$PORT/v1',
+                     'https://service.corp.invalid:{PORT}/v1',
+                     'https://user:${PASSWORD}@service.corp.invalid/v1']:
+            with self.subTest(text=text):
+                self.assertTrue(c.check_text(text, 'fixture.md'))
+
     def test_rejects_credential_shaped_content(self):
         self.assertTrue(c.check_text('api_key = "sk-' + 'a' * 32 + '"', 'fixture.toml'))
 

@@ -10,11 +10,11 @@ OpenCode with a user key and a monthly USD budget.
 authentication, routing and current boundaries.
 [External PostgreSQL databases](external-database.md) explains the required
 `maas` and `metering` databases, TLS settings, and installer flags.
-[External sign-in and supplied TLS](external-auth.md) covers optional OIDC
-configuration, identity registration and certificate requirements.
+[External sign-in and supplied TLS](external-auth.md) explains the current
+OIDC blockers and the supported supplied-certificate requirements.
 
 **Needs:** a fresh RHEL 9.6 or 10.3 x86_64 host with sudo, outbound HTTPS, and
-inbound SSH/8443 from your IP; Git, Python 3 and OpenCode on your workstation.
+inbound SSH/8443 from your IP; Git, Python 3, OpenSSL and OpenCode on your workstation.
 The tested VM has 8 vCPUs, 32 GiB RAM and 150 GiB disk. No GPU is needed.
 
 > The default published images include the administration, user-key, quota and
@@ -25,7 +25,8 @@ The tested VM has 8 vCPUs, 32 GiB RAM and 150 GiB disk. No GPU is needed.
 
 ## 1. Set the connection
 
-Run from your checked-out `enmaas-mini` repository on your workstation:
+First [get the reviewed EnMaaS Mini checkout](../common/checkout.md) on your
+workstation. Run from its root:
 
 ```console
 RHEL_HOST=ec2-user@YOUR_SERVER_IP
@@ -102,7 +103,7 @@ the same `20fa704` revision for validation; see [image options](images.md).
 | `--mode mock` | Use synthetic providers for [benchmarks](https://github.com/redhat-et/enmaas-mini/blob/main/docs/testing/pricetag-perf.md). Creates a temporary local MaaS TLS bundle under `/run` after confirmation when none is supplied. |
 | `--maas-database-url-file PATH` | Use an existing external MaaS database; see [external PostgreSQL](external-database.md). |
 | `--metering-database-url-file PATH` | Use an existing external metering database; both database flags are required together. |
-| `--oidc-config PATH` | Private OIDC configuration; requires a compatible PriceTag source revision. |
+| `--oidc-config PATH` | **Unavailable at this baseline**; see [OIDC qualification blockers](external-auth.md#browser-sign-in-with-oidc). |
 | `--tls-bundle PATH` | Validated server certificate, private key and CA bundle for the public Praxis listener. |
 | `--maas-tls-bundle PATH` | **Required** for the reviewed/pinned PriceTag revision. Enable [private MaaS HTTPS](manual.md#private-maas-https) with a separate server certificate and CA. The revision must be on the installer's verified list. |
 
@@ -128,7 +129,37 @@ it without reviewing its contents.
 
 ## 4. Open the dashboards
 
-In the installation shell on macOS, print the login URL and copy the admin key to the clipboard without displaying it:
+First, in the **workstation installation shell**, copy the public CA over
+verified SSH. The following retrieval assumes passwordless sudo, as on the
+AWS test AMI; for password-required sudo use the
+[interactive CA transfer pattern](../../use/cli.md#minis-standalone-endpoints)
+with `/etc/praxis-pricetag/ca.pem` as the source.
+
+```console
+CLIENT_DIR="$HOME/.config/praxis-pricetag/$GATEWAY_HOST"
+umask 077
+mkdir -p "$CLIENT_DIR"
+chmod 700 "$CLIENT_DIR"
+(
+  set -e
+  CA_TMP=$(mktemp "$CLIENT_DIR/.ca.XXXXXX")
+  trap 'rm -f -- "$CA_TMP"' EXIT
+  ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'sudo cat /etc/praxis-pricetag/ca.pem' > "$CA_TMP"
+  openssl x509 -in "$CA_TMP" -noout
+  mv -- "$CA_TMP" "$CLIENT_DIR/ca.pem"
+)
+```
+
+Stop on a transfer or certificate error. Install this CA into the browser trust
+store before opening the login page, then check the same origin with verified TLS:
+
+```console
+curl --fail --silent --show-error --cacert "$CLIENT_DIR/ca.pem" \
+  "https://$GATEWAY_HOST:8443/login" -o /dev/null
+```
+
+With browser trust established, print the login URL. On macOS, copy the admin key
+to the clipboard without displaying it:
 
 ```console
 printf 'https://%s:8443/login\n' "$GATEWAY_HOST"
@@ -136,7 +167,8 @@ ssh "${SSH_OPTS[@]}" "$RHEL_HOST" \
   'sudo cat /root/pricetag-admin/admin.key' | pbcopy
 ```
 
-Open the URL, accept the deployment certificate and paste the admin key.
+Open the URL and paste the admin key only after the browser validates its
+certificate. Resolve any certificate warning before entering credentials.
 Clear the clipboard after login with `pbcopy < /dev/null`. Clipboard managers may retain copied keys.
 Open **Administration** at `/admin`: **Users** handles onboarding and managers;
 **Safety Net** sets defaults; **User quota** sets individual overrides.
@@ -159,7 +191,7 @@ CLIENT_DIR="$HOME/.config/praxis-pricetag/$GATEWAY_HOST"
 umask 077
 mkdir -p "$CLIENT_DIR"
 chmod 700 "$CLIENT_DIR"
-ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'sudo cat /etc/praxis-pricetag/ca.pem' > "$CLIENT_DIR/ca.pem"
+# The CA was retrieved and trusted before login in step 4.
 KEY_FILE="$CLIENT_DIR/$INFERENCE_USER.key"
 ssh "${SSH_OPTS[@]}" "$RHEL_HOST" "sudo cat /root/pricetag-admin/$INFERENCE_USER.key" > "$KEY_FILE"
 chmod 600 "$CLIENT_DIR/ca.pem" "$KEY_FILE"

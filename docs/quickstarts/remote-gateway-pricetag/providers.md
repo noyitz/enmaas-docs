@@ -124,9 +124,10 @@ enabling those models.
 Zero-price models do not add USD spend. They still count toward the configured
 10-billion-token monthly per-user safety quota. The public listener also has a
 shared 30-request/second limit with burst 120; this is not a per-user or concurrent
-stream limit. Upstream rate/capacity limits apply separately. With the default
-empty post-budget exception list, exhausting the USD budget on paid models also
-blocks free models.
+stream limit. Upstream rate/capacity limits apply separately. Inspect the active
+**Safety Net** post-budget exception list: it must be empty if you intend USD
+exhaustion to block every model, including free models. Verify the actual policy;
+do not infer it from prices or catalog visibility.
 
 | Data | Authoritative location |
 | --- | --- |

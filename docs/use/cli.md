@@ -73,17 +73,51 @@ port. On the validated profile:
 | MaaS key service | `127.0.0.1:18086` on the host | HTTPS only, with `/etc/praxis-pricetag/maas-ca/ca.pem` |
 | PriceTag metering | `127.0.0.1:18087` on the host | HTTP; health/ready and partner routes |
 
-Open a tunnel from the workstation when using the loopback services:
+In a workstation Bash shell, set the administrator login and SSH identity.
+If continuing the AWS launch shell, keep its `RHEL_HOST` and `SSH_KEY`. Otherwise:
 
 ```bash
-ssh -N -L 18086:127.0.0.1:18086 -L 18087:127.0.0.1:18087 "$RHEL_HOST"
+read -r -p 'RHEL administrator login (user@host): ' RHEL_HOST
+read -r -p 'SSH private-key path (Enter for SSH defaults): ' SSH_KEY
 ```
 
-Copy the MaaS CA to the workstation before using the key service:
+Create options used for both transfer and tunneling:
 
 ```bash
-ssh "$RHEL_HOST" 'sudo cat /etc/praxis-pricetag/maas-ca/ca.pem' > "$HOME/.config/enmaas/maas-ca.pem"
-chmod 600 "$HOME/.config/enmaas/maas-ca.pem"
+SSH_OPTS=(-o ForwardAgent=no)
+if [[ -n "$SSH_KEY" ]]; then SSH_OPTS+=(-i "$SSH_KEY" -o IdentitiesOnly=yes); fi
+```
+
+Copy the public MaaS CA first. This pattern supports password-required sudo:
+an interactive SSH session stages only the public certificate, then SCP retrieves
+it without mixing a sudo prompt into the PEM. For the gateway CA instead, change
+`CA_SOURCE` to `/etc/praxis-pricetag/ca.pem` and choose its local destination.
+
+```bash
+(
+  set -e
+  umask 077
+  CLIENT_DIR="$HOME/.config/enmaas"
+  mkdir -p "$CLIENT_DIR"
+  CA_SOURCE=/etc/praxis-pricetag/maas-ca/ca.pem
+  CA_TMP=$(mktemp "$CLIENT_DIR/.maas-ca.XXXXXX")
+  trap 'rm -f -- "$CA_TMP"' EXIT
+  ssh -t "${SSH_OPTS[@]}" "$RHEL_HOST" \
+    "sudo install -m 0644 '$CA_SOURCE' \"\$HOME/enmaas-public-ca.pem\""
+  scp "${SSH_OPTS[@]}" "$RHEL_HOST:enmaas-public-ca.pem" "$CA_TMP"
+  openssl x509 -in "$CA_TMP" -noout
+  mv -- "$CA_TMP" "$CLIENT_DIR/maas-ca.pem"
+  ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'rm -f -- "$HOME/enmaas-public-ca.pem"'
+)
+```
+
+Stop on any transfer or certificate error. Only a successfully parsed CA replaces
+the destination. In a **second workstation terminal**, restore the same login/key
+and options, then keep this tunnel running while using loopback service commands:
+
+```bash
+ssh "${SSH_OPTS[@]}" -N -L 18086:127.0.0.1:18086 \
+  -L 18087:127.0.0.1:18087 "$RHEL_HOST"
 ```
 
 The validated standalone MaaS context is

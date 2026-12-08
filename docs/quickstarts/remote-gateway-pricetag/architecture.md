@@ -7,8 +7,8 @@ providers or on a separately managed inference server; this gateway needs no GPU
 Kubernetes cluster or identity provider.
 
 This page describes the **pinned quickstart images and generated configuration**.
-Models as a Service and PriceTag Metering include fork changes; replacing them
-with upstream `main` is not a supported upgrade. See [image options](images.md)
+Models as a Service and PriceTag Metering use reviewed upstream publications;
+replacing their digests with moving `main` builds is not a supported upgrade. See [image options](images.md)
 for sources, immutable image selection and source builds.
 
 ## Components and connections
@@ -168,7 +168,9 @@ and OpenCode trust must each be configured; see [client setup](clients.md).
 
 Provider credentials are versioned Podman secrets; generated configuration uses
 secret references. PriceTag admission/reporting uses a service credential.
-The deployed internal service transport is HTTP, not mTLS. Models as a Service
+Private MaaS calls use verified HTTPS with a separate CA. The metering
+connection uses private HTTP; service-to-service client authentication is not
+mTLS. Models as a Service
 trusts identity assertions from selected host-loopback and fixed container
 addresses. **Host administrators, Praxis and PriceTag are privileged peers in
 this protocol**, even though their containers are rootless. A compromised trusted
