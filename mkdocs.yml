@@ -129,6 +129,7 @@ nav:
           - Praxis token quotas: examples/praxis-quotas/README.md
   - Operate:
       - Users, keys and budgets: operate/users-budgets.md
+      - Benchmarking: operate/benchmarking.md
       - Upgrades and recovery: operate/upgrades.md
       - Troubleshooting: operate/troubleshooting.md
       - Compatibility and evidence: operate/compatibility.md

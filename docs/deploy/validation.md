@@ -25,6 +25,10 @@ Test `/v1/messages`, `/v1/chat/completions` and `/v1/responses` separately if yo
 
 ## Repository validation assets
 
+For load generation, accounting checks and resource measurements, follow
+[Benchmark the gateway](../operate/benchmarking.md). It starts with a dedicated
+mock RHEL deployment and separates short checks from capacity experiments.
+
 | Repository | Offline / local checks | Live checks |
 | --- | --- | --- |
 | Helm | `make lint template-all` validates chart values and route/runtime contracts. | `helm test` checks selected in-cluster endpoints; add external inference/accounting/lifecycle tests. |
