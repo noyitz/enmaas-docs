@@ -121,7 +121,38 @@ CLIENT_DIR="$HOME/.config/enmaas"
 The interactive SSH command supports password-required sudo and stages only a
 public certificate. Stop on any transfer, certificate or HTTPS error.
 
-Open `https://gateway.example.com:8443/login` after installing the CA into the browser's trust store. Do not disable certificate verification. The administrator credential is saved privately under `/root/pricetag-admin/admin.key`; retrieve it through your approved secret-delivery procedure. Do not use it as an ordinary inference credential.
+Open `https://gateway.example.com:8443/login` after installing the CA into the browser's trust store. Do not disable certificate verification.
+
+### Sign in as administrator
+
+The administrator signs in with one credential, not a username and password.
+The installer writes it to `/root/pricetag-admin/admin.key` on the host: root
+owned, mode `0600`, value prefixed `sk-oai-`.
+
+1. In the same workstation shell, copy the key next to the CA:
+
+   ```bash
+   ssh "${SSH_OPTS[@]}" "$RHEL_HOST" \
+     'sudo cat /root/pricetag-admin/admin.key' > "$CLIENT_DIR/admin.key"
+   chmod 600 "$CLIENT_DIR/admin.key"
+   ```
+
+2. Open `https://gateway.example.com:8443/login`. The page has a single form:
+   a password field labelled **API Key**. Paste the key and choose **Sign In**.
+   There is no username field and no default password.
+
+3. Confirm the browser lands on `/dashboard`. `/admin` opens the MaaS Admin
+   Console with partner users, budgets, prices and policies. The session is tied
+   to the pasted key, so clearing the site's cookies signs the administrator out.
+
+The key can also be read directly on the host with
+`sudo cat /root/pricetag-admin/admin.key`. Do not use it as an inference
+credential: the inference route accepts it and books the spend to `admin`, so
+the gateway does not block accidental use, and only an ordinary user key from
+the next step belongs in model clients. For scripted management, use
+`scripts/pricetag/api`, which performs the browser login for you; a hand-written
+`curl` POST to `/login` fails with `same-origin request required` unless it sets
+`Origin` and `Referer` to the gateway origin.
 
 For supplied certificates and SAN requirements, read [TLS and networking](tls-networking.md). The installer does not acquire public certificates.
 
