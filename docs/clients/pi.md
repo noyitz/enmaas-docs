@@ -47,7 +47,7 @@ The download includes all three hosted model IDs and explicit capabilities. Keep
 pi --provider enmaas --model 'rits/zai-org/glm-5-3' -p 'Reply with exactly: OK'
 ```
 
-For an interactive session omit `-p` and its prompt. Substitute either exact DeepSeek or Muse Spark ID from the [client index](index.md#choose-a-model-and-leave-room-for-output) to test that model. A successful text reply does not validate image or tool behavior.
+For an interactive session omit `-p` and its prompt. Substitute an exact model ID from [models and discovery](../use/models.md) to test that model. A successful text reply does not validate image or tool behavior.
 
 ## Restart and rotate
 

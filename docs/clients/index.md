@@ -29,18 +29,6 @@ set +a
 
 The file should define `ENMAAS_KEY`; enter the value through your secret-management workflow, not a command containing a literal key in shell history. Never commit it, paste it into JSON settings, or include it in troubleshooting output. These recipes use `ENMAAS_KEY` directly; Claude Code needs its own `ANTHROPIC_API_KEY` variable. `ENMAAS_API_KEY` is only a legacy alias and is not needed by these downloads. See [key handling and rotation](../use/keys.md).
 
-## Choose a model and leave room for output
-
-| Hosted model ID (case-sensitive) | Input |
-| --- | --- |
-| `rits/zai-org/glm-5-3` | Text only |
-| `rits/deepseek-ai/DeepSeek-V4.1-Flash-1017` | Text and images |
-| `rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4` | Text and images |
-
-The supplied hosted service profile has a **1,048,576-token total context limit**. Input, history, tools, reasoning, and visible output compete for that budget. In particular, DeepSeek and Muse Spark need output headroom for reasoning. Client output ceilings in the downloads are configuration choices, not promised output sizes or additional context. GLM must not receive images, including images in resumed history.
-
-Catalog visibility is advisory: an explicit model ID helps selection but does not grant authorization. Confirm your key's access and your deployment's backend configuration in [models](../use/models.md). Self-hosting does not automatically make these models available. Prices and budgets depend on the deployment; client catalog estimates are not a bill or a promise of free usage.
-
 ## Check the API path
 
 | Dialect | Base setting in these recipes | Request path |
