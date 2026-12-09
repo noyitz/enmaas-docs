@@ -21,7 +21,7 @@ model = "rits/deepseek-ai/DeepSeek-V4.1-Flash-1017"
 model_provider = "enmaas"
 ```
 
-Change the example endpoint in the provider block. The client appends `/responses` to `/v1`, producing `/v1/responses`. Keep both files together; a profile with a model but no provider definition is incomplete. Use the explicit hosted ID even if catalog discovery omits it. Muse Spark is another candidate from the [hosted model list](index.md#choose-a-model-and-leave-room-for-output); model access still depends on the deployment and your user key.
+Change the example endpoint in the provider block. The client appends `/responses` to `/v1`, producing `/v1/responses`. Keep both files together; a profile with a model but no provider definition is incomplete. Use an explicit model ID from [models and discovery](../use/models.md) even if catalog discovery omits it; model access still depends on the deployment and your user key.
 
 For versions before 0.169, the supplied recipe used `[profiles.enmaas]` inside `config.toml` instead of a separate file. Check the installed version's help before migrating. See the [official configuration reference](https://developers.openai.com/codex/config-reference/) for provider and catalog fields.
 

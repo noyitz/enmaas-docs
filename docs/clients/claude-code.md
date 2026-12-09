@@ -34,7 +34,7 @@ claude --version
 claude --model 'rits/zai-org/glm-5-3'
 ```
 
-Accept the prompt to use your environment API key if shown. Run `/status` to confirm the gateway base URL and credential source, then ask `Reply with exactly: OK`. Use `/model` or a fresh launch with the exact DeepSeek or Muse Spark ID from the [client index](index.md#choose-a-model-and-leave-room-for-output) to test another model. A catalog entry or picker option does not grant model access.
+Accept the prompt to use your environment API key if shown. Run `/status` to confirm the gateway base URL and credential source, then ask `Reply with exactly: OK`. Use `/model` or a fresh launch with an exact model ID from [models and discovery](../use/models.md) to test another model. A catalog entry or picker option does not grant model access.
 
 If the key was previously rejected, exit before changing stored approval state, since Claude Code can rewrite it on close. Prefer the client's documented credential controls for your installed version. Do not remove unrelated login state to repair an EnMaaS model-selection issue.
 

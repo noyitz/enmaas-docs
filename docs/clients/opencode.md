@@ -52,4 +52,4 @@ Check `opencode service --help` for your build; ensure the restarted service rec
 
 ## Roll back
 
-Exit the standalone process or stop the service using your version's service controls. Restore the saved configuration (or remove only the entries you added), restore the previous credential environment, and restart. See [troubleshooting](../operate/troubleshooting.md) and the [shared model limits](index.md#choose-a-model-and-leave-room-for-output).
+Exit the standalone process or stop the service using your version's service controls. Restore the saved configuration (or remove only the entries you added), restore the previous credential environment, and restart. See [troubleshooting](../operate/troubleshooting.md) and the [limits](../use/limits.md).
