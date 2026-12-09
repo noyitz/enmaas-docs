@@ -16,8 +16,20 @@ export ENMAAS_KEY
 ```
 
 Ask your deployment administrator privately how to obtain an inference key.
+On deployments with the PriceTag dashboard, you usually receive a short-lived onboarding key; see [get your first key](#get-your-first-key).
 Do not include real keys in documentation, source control, issue reports, or
 inference request JSON bodies.
+
+## Get your first key
+
+If your administrator sends you an **onboarding key** and a dashboard URL:
+
+1. Open the dashboard URL (for example `https://gateway.example.com:8443/login`) and sign in with the onboarding key.
+2. Go to **My usage → API keys** (**My keys** on dashboards from older published images) and choose **Create key**. Name it `inference`, pick a lifetime your administrator allows, and save the key straight into your secret manager or a private file (`chmod 600`). The name is only a label, not a scope: like any personal key, it can call models and sign in to the dashboard.
+3. In the same list, **Revoke** the onboarding key. It expires on its own within days; revoking it now stops further use of that key. It does not end a dashboard session already signed in with it, which can last up to seven days; see [offboarding and scope](../operate/users-budgets.md#offboarding-and-scope). If the onboarding key may have leaked, tell your administrator.
+4. Use the new key for clients and for future dashboard sign-ins.
+
+If your administrator gives you an inference key directly, skip to [use the right credential](#use-the-right-credential).
 
 ## Use the right credential
 
