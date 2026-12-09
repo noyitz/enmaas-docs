@@ -14,7 +14,11 @@ keep it separate from the ordinary-user key used for inference.
 
 ```console
 umask 077
-ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'sudo cat /root/pricetag-admin/admin.key' > "$CLIENT_DIR/admin.key"
+(
+  set -e
+  ssh "${SSH_OPTS[@]}" "$RHEL_HOST" 'sudo cat /root/pricetag-admin/admin.key' > "$CLIENT_DIR/admin.key"
+  test -s "$CLIENT_DIR/admin.key"
+)
 chmod 600 "$CLIENT_DIR/admin.key"
 cd "$REPO"
 ```
