@@ -6,8 +6,8 @@
 Connect applications and coding clients to model providers through a common API gateway. EnMaaS brings together API keys, usage accounting, budgets, and administration on OpenShift or a single RHEL host.
 
 [Why EnMaaS](why/index.md){ .md-button .md-button--primary }
-[Use EnMaaS](use/quickstart.md){ .md-button }
 [Choose a deployment](deploy/index.md){ .md-button }
+[Use EnMaaS](use/quickstart.md){ .md-button }
 
 </div>
 
