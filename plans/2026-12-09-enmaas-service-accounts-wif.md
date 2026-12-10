@@ -13,6 +13,7 @@
 - The corporate SSO/OIDC provider's WIF support is **not yet validated**. This is a Phase 0/3 prerequisite with IAM.
 - **Inbound client WIF** (this plan) is separate from **outbound provider WIF** (AWS SigV4 → IAM OIDC, GCP/Azure/OpenAI). Outbound is a separate workstream; do not bundle it here.
 - The WIF path may bypass the key service for credentials, but it does **not** bypass the EnMaaS principal model. Keys remain the credential path for clients that need them.
+- A parallel track is adopting the new `ai-metering-service` v2 (Budget Units, BudgetPolicies, subjects) into EnMaaS. v2 already models users, groups, and organizations as policy subjects, but it does not model WIF, dual identity, or EnMaaS service-account ownership yet. This plan must not assume PriceTag v1 is the permanent metering target.
 
 ---
 
@@ -39,6 +40,8 @@ EnMaaS remains a relying party. It does not become an IdP. It never auto-provisi
 | `enmaas-api` | Add principal/scopes/purpose metadata to keys and the validate response |
 | `praxis-ai` | Wire existing PPE JWT identity into the EnMaaS pipeline and propagate the dual-identity contract |
 | `EnMaaS-opps` | Configure issuers, JWKS egress, build/FIPS choice, flags, and rollout |
+
+The PriceTag changes below assume the current v1 metering service. If `ai-metering-service` v2 becomes the target, the principal/budget/usage work moves to v2’s subject and BudgetPolicy model; the architecture and identity contract stay the same.
 
 ---
 
@@ -251,6 +254,8 @@ enmaas-api
 | Scoped agent key | human | null | human | human |
 | Autonomous SA | service | null | group/SA | group/SA |
 | SA on behalf of user | service | human | human | human |
+
+Cost center is not necessarily one attribute per principal. A user or service account can charge work to multiple budgets/cost centers. The principal stores a default; the effective cost center comes from the budget policy or credential and is recorded on the usage row.
 
 ---
 
@@ -514,6 +519,52 @@ Not all agents support OIDC. The client side is a real dependency, not a gateway
 
 Do not build a parallel egress proxy if OpenShell/Agent Substrate covers the pilot. Add an owner for the client-integration workstream and test one real client in Phase 3.
 
+## 5.8 Metering-service v2 and repo consolidation
+
+A parallel EnMaaS track is evaluating `ai-metering-service` v2 as the long-term metering target. This changes where the principal/budget work lands.
+
+### What v2 already has
+
+- Subjects: users, groups, organizations.
+- BudgetPolicies with per-subject rates/budgets.
+- Budget Units (BU) rather than USD.
+- Control-plane rate/budget/policy definition, ingest, and usage queries.
+- Admission enforcement is still expected from Praxis.
+
+### What v2 does not have yet
+
+- WIF identity resolution.
+- The dual-identity contract: `actor`, `on_behalf_of`, `effective_subject`, `credential_type`, `key_id`.
+- EnMaaS-specific service-account ownership and cost-center reporting semantics.
+- A decision on how BU relate to the current USD budgets and dashboard.
+
+### Why this matters for this plan
+
+- The PriceTag v1 schema/budget work in this plan is **conditional**. If v2 becomes the target before implementation, the equivalent work belongs in v2, not in v1.
+- v2’s “service account is just another subject” model is close, but only if the auth layer resolves the service identity and the event carries enough information to distinguish actor, on-behalf-of, and effective subject.
+- v2’s BU model means the plan must not hard-code `$` or a single monthly dollar budget in the principal model. Budget limits, units, and display belong to the metering service.
+- Cost center is not a single property of a person or service account. A user or SA can work against multiple cost centers/budgets. The default belongs on the principal; the effective cost center must be selectable per budget policy or credential and recorded on the usage row.
+
+### Blocking decision
+
+Before Phase 1 implementation, decide:
+
+1. **Target metering service:** v1 PriceTag, v2 `ai-metering-service`, or a staged v1→v2 path.
+2. **Repository consolidation:** implement in the repo that will survive. Do not build service-account/WIF metering features in a fork that v2 replaces.
+3. **Wire contract owner:** who defines the identity fields v2 ingests from Praxis (`actor`, `on_behalf_of`, `effective_subject`, `credential_type`, `key_id`, cost center).
+4. **Budget units:** how v2 BU and v1 USD are represented, converted, and shown during the transition.
+
+### Recommended split
+
+| Layer | Responsibility |
+|---|---|
+| Praxis | Authenticate (key/WIF), verify, resolve or forward the identity; enforce model access and the metering decision; stay agnostic to human vs service account except for the fields it forwards |
+| Key service | Credential store and validation; return typed principal/scopes/credential metadata |
+| Metering service (v1 or v2) | Principal/subject model, policy, budgets, cost center, usage, reporting, audit |
+| EnMaaS deployment | Repo/version selection, flags, egress, rollout |
+
+This preserves the design principle: Praxis decides “is this request authenticated and allowed?”, the metering/policy layer decides “what does this identity own, what may it use, who pays, and how is it reported?”
+
 ## 6. Phase plan
 
 Phases can overlap where dependencies allow. The order below reflects dependency and risk, not fixed delivery dates.
@@ -680,7 +731,8 @@ PRs 1–2 can land in parallel. PR 7 blocks everything WIF. PR 10 can start once
 
 ## 8. Sequencing and dependencies
 
-- The contract/schema work in PriceTag and the key-service metadata change can run in parallel.
+- The v1 vs v2 metering target and repo consolidation must be decided before any schema/budget implementation.
+- The contract/schema work in the chosen metering repo and the key-service metadata change can run in parallel.
 - WIF cannot start before the Phase 0 issuer validation and the Praxis identity-route decision.
 - The service-account control plane depends on the principal/binding schema and the key-service metadata.
 - Group billing and reporting must land before autonomous traffic is enabled.
@@ -730,6 +782,9 @@ PRs 1–2 can land in parallel. PR 7 blocks everything WIF. PR 10 can start once
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Praxis rebase conflicts | Regressions and rework | Cherry-pick minimum for pilot; full rebase later with regression matrix |
+| Metering v2 replaces v1 before this lands | Wasted v1 schema/budget work | Make the v1/v2 target a Phase 0 blocking decision; implement in the surviving repo |
+| Two metering repos / forks diverge | Duplicate work, migration risk | Consolidate on one repo and one Praxis fork before feature work |
+| Cost center is modeled as one principal attribute | Wrong chargeback for multi-cost-center work | Keep a default on the principal; select the effective budget/cost center per credential or policy and record it on usage |
 | Corporate SSO/RHBK not validated as WIF issuer | Phase 3 blocked | Validate issuer/JWKS/claims/audience/lifetime in Phase 0 with IAM; have GitHub/K8s as fallback pilot |
 | Assertions trust boundary (unsigned headers) | Identity spoofing if misconfigured | Use automatic removal + `on_missing: deny`; prove `enmaas_policy` consumption; prefer tier-0 for GA if security requires |
 | OpenShell/Agent Substrate dependency | Client integration delay | Align with `praxis-proxy/ai#172`; keep helper/egress-proxy/long-term-key fallback |
@@ -747,14 +802,16 @@ PRs 1–2 can land in parallel. PR 7 blocks everything WIF. PR 10 can start once
 
 ## 11. Open decisions
 
-1. **Identity handoff:** tier-0 target vs assertions interim. Recommendation: tier-0, assertions only if rebase blocks the pilot.
-2. **FIPS:** must WIF run under FIPS? If yes, add a FIPS-compatible path or block.
-3. **Key-service target:** Python `enmaas-api` now vs Go `maas-api` consolidation. Recommendation: Python now, portable contract.
-4. **Budget owner:** owning group vs per-SA. Recommendation: per-SA role first; group budget in Phase 5.
-5. **Binding administration:** static policy for pilot; dynamic PriceTag control plane in Phase 4.
-6. **Resolver:** if tier-0 cannot call PriceTag, decide static config vs a resolver service.
-7. **IdP capability:** RFC 8693 `act`/`may_act` and client assertion support, gates Phase 6.
-8. **Revocation target:** settle max delay for key/binding/principal disable (suggest ≤60 s non-human).
+1. **Target metering service:** v1 PriceTag, v2 `ai-metering-service`, or a staged path. This is a blocking decision before Phase 1 implementation; do not build v1-only schema work if v2 will replace it.
+2. **Repository consolidation:** which repo owns the service-account/WIF metering work, and how the Praxis fork is consolidated. Avoid two forks and duplicate implementation.
+3. **Identity handoff:** tier-0 target vs assertions interim. Recommendation: tier-0, assertions only if rebase blocks the pilot.
+4. **FIPS:** must WIF run under FIPS? If yes, add a FIPS-compatible path or block.
+5. **Key-service target:** Python `enmaas-api` now vs Go `maas-api` consolidation. Recommendation: Python now, portable contract.
+6. **Budget owner:** owning group vs per-SA. Recommendation: per-SA role first; group budget in a later phase.
+7. **Binding administration:** static policy for pilot; dynamic metering control plane later.
+8. **Resolver:** if tier-0 cannot call the metering control plane, decide static config vs a resolver service.
+9. **IdP capability:** RFC 8693 `act`/`may_act` and client assertion support, gates Phase 6.
+10. **Revocation target:** settle max delay for key/binding/principal disable (suggest ≤60 s non-human).
 
 ---
 
