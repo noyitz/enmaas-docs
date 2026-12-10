@@ -538,12 +538,51 @@ A parallel EnMaaS track is evaluating `ai-metering-service` v2 as the long-term 
 - EnMaaS-specific service-account ownership and cost-center reporting semantics.
 - A decision on how BU relate to the current USD budgets and dashboard.
 
+### Current repository state
+
+- `opendatahub-io/ai-metering-service` has `v2` as its default branch.
+- `v2` and `main` have **no common ancestor**. This is a rewrite, not a feature branch.
+- `main` still matches the v1 lineage used by `pricetag-metering`.
+- A normal merge of `v2` into `main` is not meaningful; it would be an unrelated-history merge or a content replacement.
+
+This changes the repo discussion: the question is not “merge the branch” but “promote the rewrite and retire the old line.”
+
+### Recommended consolidation
+
+1. **Canonical code:** `opendatahub-io/ai-metering-service`, because it already hosts the 3.7 v2 work and Tekton pipelines.
+2. **Promote v2 by branch rename, not merge:** keep the old line as `v1` (or a `v1.x` tag), rename `v2` to `main`, and update the default/protected branch.
+3. **Freeze v1:** only critical bug/security fixes, no new service-account/WIF features.
+4. **Redhat-et becomes downstream:** `pricetag-metering` either tracks tagged v2 releases as a thin deployment/config repo or is archived. It must not remain a second code source.
+5. **One release artifact:** EnMaaS deploys a tagged v2 image; no double-coding and no bidirectional sync.
+6. **Historical migration:** v1 usage remains queryable for reporting; new v2 usage/charges use the new schema. Do not try to replay old events through v2 admission.
+
 ### Why this matters for this plan
 
 - The PriceTag v1 schema/budget work in this plan is **conditional**. If v2 becomes the target before implementation, the equivalent work belongs in v2, not in v1.
 - v2’s “service account is just another subject” model is close, but only if the auth layer resolves the service identity and the event carries enough information to distinguish actor, on-behalf-of, and effective subject.
 - v2’s BU model means the plan must not hard-code `$` or a single monthly dollar budget in the principal model. Budget limits, units, and display belong to the metering service.
 - Cost center is not a single property of a person or service account. A user or SA can work against multiple cost centers/budgets. The default belongs on the principal; the effective cost center must be selectable per budget policy or credential and recorded on the usage row.
+
+### Data migration and units
+
+v1 and v2 are different accounting models, not just different tables.
+
+| v1 | v2 |
+|---|---|
+| `usage_events`, `user_month_spend` | `usage`, `usage_charges` (normalized event + per-budget charge) |
+| `quota_policy`, `quota_overrides`, role budgets | `budgets`, `budget_policies`, `rates` |
+| USD amounts | integer Budget Units (BU), converted from USD at rate-seed time |
+| partner users/logins | identity JSON on usage; BudgetPolicy subjects (user/group/org/tenant) |
+| per-user model allowlists | rate/resource keys plus policy subjects |
+
+Migration approach:
+
+1. **Do not replay old events through v2 admission.** Import historical v1 usage as read-only reporting rows or keep v1 queryable during transition.
+2. **Map identities:** partner users/logins → v2 subject keys; service accounts → `service_identity` subjects; groups/cost centers → policy subjects or usage attributes.
+3. **Convert rates once:** seed v2 rates from the USD pricing tables into integer BU, preserving the conversion factor so the dashboard can still show USD.
+4. **Translate budgets:** v1 policy default/override → v2 budget + BudgetPolicy; keep a mapping table for audit.
+5. **Dual-run in stage:** emit shadow events to v2 and compare BU cost, per-subject totals, and admission decisions against v1 before cutover.
+6. **Define the display contract:** v2 stores BU; EnMaaS shows USD using the configured conversion. Never mix units in one budget.
 
 ### Blocking decision
 
@@ -784,6 +823,7 @@ PRs 1–2 can land in parallel. PR 7 blocks everything WIF. PR 10 can start once
 | Praxis rebase conflicts | Regressions and rework | Cherry-pick minimum for pilot; full rebase later with regression matrix |
 | Metering v2 replaces v1 before this lands | Wasted v1 schema/budget work | Make the v1/v2 target a Phase 0 blocking decision; implement in the surviving repo |
 | Two metering repos / forks diverge | Duplicate work, migration risk | Consolidate on one repo and one Praxis fork before feature work |
+| v2 and v1 have unrelated histories | A normal merge is impossible or creates a misleading history | Promote by branch rename/tag and retire v1; do not force a merge |
 | Cost center is modeled as one principal attribute | Wrong chargeback for multi-cost-center work | Keep a default on the principal; select the effective budget/cost center per credential or policy and record it on usage |
 | Corporate SSO/RHBK not validated as WIF issuer | Phase 3 blocked | Validate issuer/JWKS/claims/audience/lifetime in Phase 0 with IAM; have GitHub/K8s as fallback pilot |
 | Assertions trust boundary (unsigned headers) | Identity spoofing if misconfigured | Use automatic removal + `on_missing: deny`; prove `enmaas_policy` consumption; prefer tier-0 for GA if security requires |
@@ -802,8 +842,8 @@ PRs 1–2 can land in parallel. PR 7 blocks everything WIF. PR 10 can start once
 
 ## 11. Open decisions
 
-1. **Target metering service:** v1 PriceTag, v2 `ai-metering-service`, or a staged path. This is a blocking decision before Phase 1 implementation; do not build v1-only schema work if v2 will replace it.
-2. **Repository consolidation:** which repo owns the service-account/WIF metering work, and how the Praxis fork is consolidated. Avoid two forks and duplicate implementation.
+1. **Target metering service:** v1 PriceTag, v2 `ai-metering-service`, or a staged path. Recommendation: v2 as the target, with v1 maintained for current production and frozen for new features.
+2. **Repository consolidation:** which repo owns the service-account/WIF metering work, and how the Praxis fork is consolidated. Recommendation: `ai-metering-service` canonical, promote `v2` to `main` by branch rename, and make the redhat-et repo downstream. Avoid two code sources.
 3. **Identity handoff:** tier-0 target vs assertions interim. Recommendation: tier-0, assertions only if rebase blocks the pilot.
 4. **FIPS:** must WIF run under FIPS? If yes, add a FIPS-compatible path or block.
 5. **Key-service target:** Python `enmaas-api` now vs Go `maas-api` consolidation. Recommendation: Python now, portable contract.
