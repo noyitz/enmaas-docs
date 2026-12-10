@@ -14,13 +14,6 @@
 - **Inbound client WIF** (this plan) is separate from **outbound provider WIF** (AWS SigV4 → IAM OIDC, GCP/Azure/OpenAI). Outbound is a separate workstream; do not bundle it here.
 - The WIF path may bypass the key service for credentials, but it does **not** bypass the EnMaaS principal model. Keys remain the credential path for clients that need them.
 
-**How to read the estimates**
-
-- Units are **engineer-days** for one engineer familiar with the repo.
-- Ranges are given because the Praxis rebase and the dashboard UI have the most uncertainty.
-- Estimates exclude product/design review, security review, CI queue time, and deployment windows.
-- Assumption: no major upstream rebase surprises; existing CI remains usable; one engineer per repo can work in parallel.
-
 ---
 
 ## 1. Executive summary
@@ -46,19 +39,6 @@ EnMaaS remains a relying party. It does not become an IdP. It never auto-provisi
 | `enmaas-api` | Add principal/scopes/purpose metadata to keys and the validate response |
 | `praxis-ai` | Wire existing PPE JWT identity into the EnMaaS pipeline and propagate the dual-identity contract |
 | `EnMaaS-opps` | Configure issuers, JWKS egress, build/FIPS choice, flags, and rollout |
-
-### Headline effort
-
-| Area | Estimate |
-|---|---|
-| PriceTag | 40–55 engineer-days |
-| enmaas-api | 9–14 engineer-days |
-| Praxis | 28–45 engineer-days |
-| EnMaaS-opps | 8–12 engineer-days |
-| Cross-cutting (E2E, docs, security, load, client integration) | 18–28 engineer-days |
-| **Total** | **115–160 engineer-days** (~5.5–8 engineer-months) |
-
-With two engineers working in parallel across repos, the phases below span roughly **4–6 months**, with Phase 3 (WIF pilot) as the schedule risk.
 
 ---
 
@@ -110,7 +90,7 @@ Each use case is written so it can become a test.
 1. Alice opens **Account → Keys → Create key**.
 2. Chooses purpose **Personal agent**.
 3. Selects endpoints (`Chat`) and models (two coding models).
-4. Sets expiry (30 days).
+4. Sets expiry (for example, 30 days).
 5. Creates the key.
 6. The key shows its scopes and last-used time.
 
@@ -276,11 +256,11 @@ enmaas-api
 
 ## 5. Work breakdown by repository
 
-### 5.1 PriceTag (`pricetag-metering`) — 40–55 days
+### 5.1 PriceTag (`pricetag-metering`)
 
 PriceTag is the largest change because it owns the principal model, policy, budgets, ledger, and UI.
 
-#### P1. Schema and migrations (6–8 days)
+#### P1. Schema and migrations
 
 - Add service attributes to `policy_subjects`: `owner_group_id`, `owner_user_id`, `cost_center`, `organization`, `disabled_at`.
 - Create `service_identity_bindings`.
@@ -293,7 +273,7 @@ PriceTag is the largest change because it owns the principal model, policy, budg
 
 **Files:** `internal/storage/postgres.go`, `internal/storage/model_access.go`, new `internal/storage/service_identity.go`.
 
-#### P2. Service-principal model and bindings (8–10 days)
+#### P2. Service-principal model and bindings
 
 - Materialize `service_identity` subjects (`EnsureServiceIdentity`).
 - CRUD for service principals, owners, bindings.
@@ -305,7 +285,7 @@ PriceTag is the largest change because it owns the principal model, policy, budg
 
 **Files:** `internal/storage/service_identity.go`, `internal/handler/service_accounts.go`, `internal/handler/admin.go`.
 
-#### P3. Quota and budget by effective subject (8–10 days)
+#### P3. Quota and budget by effective subject
 
 - Resolve quota by `effective_subject_id`, not only `username`.
 - Use existing role budgets (`model_access_roles.monthly_usd`, `GetRoleBudgetAndCreditsUSD`).
@@ -317,7 +297,7 @@ PriceTag is the largest change because it owns the principal model, policy, budg
 
 **Files:** `internal/storage/quota.go`, `internal/storage/model_access.go`, `internal/handler/entitlements.go`.
 
-#### P4. Usage ingestion and attribution (4–5 days)
+#### P4. Usage ingestion and attribution
 
 - Parse new CloudEvent fields.
 - Default historical rows.
@@ -327,7 +307,7 @@ PriceTag is the largest change because it owns the principal model, policy, budg
 
 **Files:** `internal/handler/events.go`, `internal/storage/postgres.go`.
 
-#### P5. Service-account API and dashboard (10–14 days)
+#### P5. Service-account API and dashboard
 
 - List/create/detail/update/disable SA.
 - Owners management.
@@ -340,7 +320,7 @@ PriceTag is the largest change because it owns the principal model, policy, budg
 
 **Files:** `internal/handler/service_accounts.go`, `internal/dashboard/*`, `cmd/main.go`.
 
-#### P6. Reporting and cost-center rollups (5–7 days)
+#### P6. Reporting and cost-center rollups
 
 - SA/group/issuer/binding/key/model filters.
 - Cost-center rollups.
@@ -349,20 +329,20 @@ PriceTag is the largest change because it owns the principal model, policy, budg
 
 **Files:** `internal/handler/dashboard.go`, `internal/storage/postgres.go`, dashboard assets.
 
-#### P7. Tests (5–6 days)
+#### P7. Tests
 
 - Unit tests for principal/binding/quota/attribution.
 - Integration tests with Postgres.
 - Regression tests for human flows.
 - Migration/backfill tests.
 
-**Risk:** the dashboard is the least predictable; budget 14 days if new UI components are needed.
+**Risk:** the dashboard is the least predictable area because it needs new UI components.
 
 ---
 
-### 5.2 enmaas-api (the EnMaaS key service) — 9–14 days
+### 5.2 enmaas-api (the EnMaaS key service)
 
-#### E1. Schema additions (2 days)
+#### E1. Schema additions
 
 ```sql
 ALTER TABLE api_keys ADD COLUMN principal_type TEXT;
@@ -375,7 +355,7 @@ ALTER TABLE api_keys ADD COLUMN purpose TEXT;
 - Migration `0007` (idempotent); keep existing table contract.
 - Update required-column checks.
 
-#### E2. Create/search/get contract (3–4 days)
+#### E2. Create/search/get contract
 
 - Accept `principalType`, `principalId`, `credentialType`, `scopes`, `purpose` from trusted caller.
 - Validate scope grammar; reject unknown scopes.
@@ -383,13 +363,13 @@ ALTER TABLE api_keys ADD COLUMN purpose TEXT;
 - Return new fields in create/search/get.
 - Preserve legacy behavior when fields are absent.
 
-#### E3. Validate contract (2–3 days)
+#### E3. Validate contract
 
 - Add `credentialType`, `principalType`, `principalId`, `scopes`, `expiresAt`, `purpose` to the response.
 - Keep existing fields unchanged.
 - Ensure legacy keys return `api_key`/human/empty scopes.
 
-#### E4. Tests and contract docs (2–3 days)
+#### E4. Tests and contract docs
 
 - Contract tests for legacy, scoped, principal keys.
 - OpenAPI/docs update.
@@ -399,11 +379,11 @@ ALTER TABLE api_keys ADD COLUMN purpose TEXT;
 
 ---
 
-### 5.3 Praxis (`praxis-ai`) — 28–45 days
+### 5.3 Praxis (`praxis-ai`)
 
 The range depends on the rebase/port strategy.
 
-#### X1. Rebase or cherry-pick PPE/JWT (8–15 days)
+#### X1. Rebase or cherry-pick PPE/JWT
 
 - Decide full rebase vs cherry-pick.
 - Bring in PPE `identity/jwt`, JWKS, issuer/audience/expiry, claim mapping.
@@ -413,7 +393,7 @@ The range depends on the rebase/port strategy.
 
 **Risk:** full rebase is high-risk; cherry-pick is lower risk but keeps drift.
 
-#### X2. WIF identity path (6–12 days)
+#### X2. WIF identity path
 
 - Configure issuer allowlist, audience `enmaas`, JWKS caching.
 - Map claims to `AuthenticatedIdentity`.
@@ -425,32 +405,32 @@ The range depends on the rebase/port strategy.
 - Reject unknown/disabled bindings.
 - Reject ambiguous credentials.
 
-#### X3. Identity propagation / event contract (6–9 days)
+#### X3. Identity propagation / event contract
 
 - Pass `credential_type`, `key_id`, `actor`, `on_behalf_of`, `effective_subject`, `owner_group_id`, `cost_center` to `enmaas_policy` / `external_metering`.
 - Extend the usage event.
 - Ensure verified identity wins over client headers.
 
-#### X4. Key path updates (3–5 days)
+#### X4. Key path updates
 
 - `api_key_auth` reads new validation fields.
 - Metadata includes principal/scopes/credential type.
 - Cache bounded by `expires_at`.
 - Keep backward compatibility with old responses.
 
-#### X5. Fail-closed and cache/revocation (3–5 days)
+#### X5. Fail-closed and cache/revocation
 
 - Deny for scoped/SA/on-behalf-of when policy/quota unavailable.
 - JWT cache never outlives `exp`.
 - Entitlement cache key includes credential/scope fingerprint.
 - Binding disable behavior.
 
-#### X6. Model access integration (2–3 days)
+#### X6. Model access integration
 
 - `model_access` uses effective subject and scopes.
 - Preserve per-group behavior for humans.
 
-#### X7. Tests (4–6 days)
+#### X7. Tests
 
 - Valid/expired/wrong aud/wrong sub/unknown issuer/unknown binding.
 - Header spoofing.
@@ -458,42 +438,42 @@ The range depends on the rebase/port strategy.
 - Key/WIF coexistence.
 - Ambiguous credentials.
 
-**FIPS:** separate decision; if WIF must work under FIPS, add 5–10 days for a compatible path or explicitly exclude FIPS.
+**FIPS:** separate decision; if WIF must work under FIPS, a compatible verification path is a prerequisite, or FIPS must be explicitly excluded from the pilot.
 
 ---
 
-### 5.4 EnMaaS-opps — 8–12 days
+### 5.4 EnMaaS-opps
 
-#### O1. Configuration and secrets (2–3 days)
+#### O1. Configuration and secrets
 
 - WIF issuer list, audience, identity route (`tier0`/`assertions`).
 - Secrets/flags: `SERVICE_ACCOUNTS_ENABLED`, `WIF_ENABLED`.
 - Standard vs FIPS image selection.
 
-#### O2. Network policy (2 days)
+#### O2. Network policy
 
 - Egress 443 to JWKS hosts.
 - Keep `enmaas-api`/metering internal.
 
-#### O3. Stage rollout (2–3 days)
+#### O3. Stage rollout
 
 - Stage params, deploy, smoke tests.
 - Verify running image/route.
 
-#### O4. Prod rollout and rollback (2–4 days)
+#### O4. Prod rollout and rollback
 
 - Prod params, staged enablement, rollback switches.
 - Update runbook/deployment guide.
 
 ---
 
-### 5.5 Cross-cutting — 14–20 days
+### 5.5 Cross-cutting
 
-- **E2E** (5–7 days): GitHub Actions, Kubernetes SA, API key coexistence, revocation, budget denial, ambiguous credential.
-- **Observability** (2–3 days): WIF validation metrics, JWKS fetch, SA spend, key expiry, alerts.
-- **Security review** (2–3 days): trust parser, SSRF, header spoofing, cache/revocation, audit.
-- **Docs** (3–4 days): admin guide, user guide, WIF provider setup, rotation, troubleshooting.
-- **Load/soak** (2–3 days): JWKS cache, validation under load, cache behavior.
+- **E2E**: GitHub Actions, Kubernetes SA, API key coexistence, revocation, budget denial, ambiguous credential.
+- **Observability**: WIF validation metrics, JWKS fetch, SA spend, key expiry, alerts.
+- **Security review**: trust parser, SSRF, header spoofing, cache/revocation, audit.
+- **Docs**: admin guide, user guide, WIF provider setup, rotation, troubleshooting.
+- **Load/soak**: JWKS cache, validation under load, cache behavior.
 
 ---
 
@@ -536,9 +516,9 @@ Do not build a parallel egress proxy if OpenShell/Agent Substrate covers the pil
 
 ## 6. Phase plan
 
-Phases can overlap where dependencies allow. Durations are calendar estimates for a small team, not the sum of engineer-days.
+Phases can overlap where dependencies allow. The order below reflects dependency and risk, not fixed delivery dates.
 
-### Phase 0 — Review and decisions (1 week)
+### Phase 0 — Review and decisions
 
 **Deliverables**
 
@@ -553,7 +533,7 @@ Phases can overlap where dependencies allow. Durations are calendar estimates fo
 
 ---
 
-### Phase 1 — Principal + attribution contract (2–3 weeks)
+### Phase 1 — Principal + attribution contract
 
 **Goal:** add the schema/API shape with no behavior change.
 
@@ -570,11 +550,9 @@ Phases can overlap where dependencies allow. Durations are calendar estimates fo
 - New fields populate for a test key; legacy rows default correctly.
 - No reporting change yet.
 
-**Estimate:** PriceTag 8–10, enmaas-api 5–7, Praxis 2–3, cross 2–3.
-
 ---
 
-### Phase 2 — Scoped user-agent keys (3–4 weeks)
+### Phase 2 — Scoped user-agent keys
 
 **Goal:** user-owned agent pattern.
 
@@ -591,11 +569,9 @@ Phases can overlap where dependencies allow. Durations are calendar estimates fo
 - Revocation within target.
 - Usage records user + key ID + credential type.
 
-**Estimate:** PriceTag 8–10, enmaas-api 3–4, Praxis 4–6, cross 2–3.
-
 ---
 
-### Phase 3 — Direct WIF pilot (4–6 weeks)
+### Phase 3 — Direct WIF pilot
 
 **Goal:** one bound workload, no secret.
 
@@ -620,13 +596,9 @@ Phases can overlap where dependencies allow. Durations are calendar estimates fo
 - Assertions route (if used) proves client-supplied `x-tenant-*` removal and `on_missing: deny`.
 - One real pilot client (OpenShell/Fullsend or a GitHub workflow) works end-to-end.
 
-**Estimate:** Praxis 12–20 (lower if assertions + PPE metadata config avoids a custom resolver), PriceTag 5–8 (binding resolve endpoint), EnMaaS-opps 4–6, cross/client integration 6–9.
-
-**Schedule risk:** rebase conflicts, corporate SSO validation, FIPS, and OpenShell dependency.
-
 ---
 
-### Phase 4 — Service-account control plane (4–5 weeks)
+### Phase 4 — Service-account control plane
 
 **Goal:** admins/owners can manage SAs.
 
@@ -644,11 +616,9 @@ Phases can overlap where dependencies allow. Durations are calendar estimates fo
 - Disable cascades.
 - SA absent from human views.
 
-**Estimate:** PriceTag 12–15, enmaas-api 2–3, Praxis 2–4, EnMaaS-opps 2–3.
-
 ---
 
-### Phase 5 — Autonomous group billing + reporting (3–4 weeks)
+### Phase 5 — Autonomous group billing + reporting
 
 **Goal:** safe autonomous traffic.
 
@@ -665,11 +635,9 @@ Phases can overlap where dependencies allow. Durations are calendar estimates fo
 - Missing budget denies.
 - Reports and cost-center rollups correct.
 
-**Estimate:** PriceTag 8–10, Praxis 2–3, cross 4–5.
-
 ---
 
-### Phase 6 — On-behalf-of (4–6 weeks, conditional)
+### Phase 6 — On-behalf-of
 
 **Goal:** shared agents acting for users.
 
@@ -684,8 +652,6 @@ Phases can overlap where dependencies allow. Durations are calendar estimates fo
 - Verified user charged; SA recorded.
 - Unverified delegation rejected.
 - No fallback to group billing for a verified user without a partner record.
-
-**Estimate:** Praxis 5–8, PriceTag 3–5, cross 4–6.
 
 ---
 
@@ -712,20 +678,17 @@ PRs 1–2 can land in parallel. PR 7 blocks everything WIF. PR 10 can start once
 
 ---
 
-## 8. Effort summary
+## 8. Sequencing and dependencies
 
-| Repo | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 | Total |
-|---|---|---|---|---|---|---|---|
-| PriceTag | 8–10 | 8–10 | 4–6 | 12–15 | 8–10 | 3–5 | **43–56** |
-| enmaas-api | 5–7 | 3–4 | 0 | 2–3 | 0 | 0 | **10–14** |
-| Praxis | 2–3 | 4–6 | 15–22 | 2–4 | 2–3 | 5–8 | **30–46** |
-| EnMaaS-opps | 1 | 1 | 4–6 | 2–3 | 1 | 1 | **10–13** |
-| Cross-cutting | 3–4 | 2–3 | 8–12 | 3–4 | 4–5 | 4–6 | **24–34** |
-| **Total** | **19–26** | **18–24** | **31–44** | **21–29** | **15–19** | **13–20** | **117–162** |
-
-The headline range and this phase table differ slightly because phases overlap and some work is counted once. Use **120–165 engineer-days** as the planning number, with a **±25%** buffer for the Praxis rebase and corporate SSO validation.
+- The contract/schema work in PriceTag and the key-service metadata change can run in parallel.
+- WIF cannot start before the Phase 0 issuer validation and the Praxis identity-route decision.
+- The service-account control plane depends on the principal/binding schema and the key-service metadata.
+- Group billing and reporting must land before autonomous traffic is enabled.
+- On-behalf-of depends on the corporate IdP's delegation profile and is intentionally last.
+- Client token acquisition can proceed in parallel with the gateway work and may be owned by the OpenShell/Agent Substrate initiative.
 
 ---
+
 
 ## 9. Test plan
 
@@ -766,7 +729,7 @@ The headline range and this phase table differ slightly because phases overlap a
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Praxis rebase conflicts | Schedule, regressions | Cherry-pick minimum for pilot; full rebase later with regression matrix |
+| Praxis rebase conflicts | Regressions and rework | Cherry-pick minimum for pilot; full rebase later with regression matrix |
 | Corporate SSO/RHBK not validated as WIF issuer | Phase 3 blocked | Validate issuer/JWKS/claims/audience/lifetime in Phase 0 with IAM; have GitHub/K8s as fallback pilot |
 | Assertions trust boundary (unsigned headers) | Identity spoofing if misconfigured | Use automatic removal + `on_missing: deny`; prove `enmaas_policy` consumption; prefer tier-0 for GA if security requires |
 | OpenShell/Agent Substrate dependency | Client integration delay | Align with `praxis-proxy/ai#172`; keep helper/egress-proxy/long-term-key fallback |
@@ -805,9 +768,8 @@ The headline range and this phase table differ slightly because phases overlap a
 6. Does the WIF pilot need FIPS? If yes, who owns the FIPS-compatible verification path?
 7. Is static binding for the Phase 3 pilot acceptable, with dynamic bindings in Phase 4?
 8. Do we integrate with OpenShell/Agent Substrate for client token injection, or fund a separate egress proxy/helper? Who owns that workstream?
-9. Are the estimates and phase durations acceptable for planning?
-10. Who owns Phase 6 if the corporate IdP cannot do RFC 8693?
-11. Is outbound provider WIF (AWS SigV4 → IAM OIDC, GCP/Azure/OpenAI) explicitly a separate workstream with its own owner?
+9. Who owns Phase 6 if the corporate IdP cannot do RFC 8693?
+10. Is outbound provider WIF (AWS SigV4 → IAM OIDC, GCP/Azure/OpenAI) explicitly a separate workstream with its own owner?
 
 ---
 
