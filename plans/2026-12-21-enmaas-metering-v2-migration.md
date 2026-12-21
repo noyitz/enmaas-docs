@@ -4,6 +4,8 @@
 
 [Dashboard split](#2-preserve-the-dashboard-contract) · [Request flow](#3-inference-and-accounting) · [Delivery plan](#5-delivery-plan) · [Rollback](#6-gono-go-and-rollback)
 
+**Go deeper:** [21 PR specifications](metering-v2/implementation.md) · [Friday runbook](metering-v2/rollouts.md) · [Risk register and decisions](metering-v2/risks.md) · [AI review guide](metering-v2/risks.md#review-protocol) · [Machine-readable dependency map](metering-v2/plan.yaml)
+
 Move the existing dashboard behind an independently deployed **Backend for Frontend (BFF)** first. Run v2 alongside v1, compare both on the same requests, then switch budget decisions by cohort. Users keep their URLs, keys and history. The product gets a headless metering service it can deploy without EnMaaS.
 
 > [!IMPORTANT]
@@ -11,22 +13,34 @@ Move the existing dashboard behind an independently deployed **Backend for Front
 
 ## 1. Target architecture
 
-Today `main` serves HTML, manages sessions, answers dashboard and partner requests, and meters inference. Replacing that process removes all four functions. Split them by **who needs to change independently**.
+**Two paths share one ledger.** Inference clients call Praxis directly. Praxis checks access and budget before dispatch, then reports actual usage to v2. The dashboard reads that usage through the BFF. A dashboard outage must not interrupt inference.
 
 ```mermaid
 flowchart LR
-  UI[EnMaaS dashboard] --> BFF[EnMaaS BFF]
-  BFF --> CP[EnMaaS control plane]
+  Clients[Apps and agents] --> P[Praxis AI gateway]
+  P -->|Allowed requests| Models[Hosted and frontier models]
+  P -->|Validate key| MaaS[MaaS]
+  P -->|Access and QoS| CP[EnMaaS control APIs]
+  P -->|Read before dispatch| R[(Redis flags)]
+  P -.->|Final usage via relay| V2[Metering v2]
+  V2 -->|Publish| R
+  V2 --> DB[(PostgreSQL ledger)]
+  UI[Dashboard] --> BFF[EnMaaS BFF]
+  BFF -->|Usage and balances| V2
+  BFF --> CP
   Partners[AIR / AIBH] --> CP
-  BFF --> V2[Metering v2]
-  CP --> V2
+  CP -->|Policy sync and reports| V2
   CP --> H[(Historical reports)]
+  style P fill:#fff1d6,stroke:#bb8024,color:#50330a
   style BFF fill:#e5efff,stroke:#4776ad,color:#142d4f
   style V2 fill:#e1f4eb,stroke:#358563,color:#153f30
 ```
 
+**Inside Praxis:** `api_key_auth` resolves identity → `intelligent_route` selects the model and provider → `enmaas_policy` checks access and QoS alongside the v2 Rust admission reader → Praxis dispatches to the provider. On the response path, `token_count` supplies usage to the event relay. The Rust reader and relay are proposed integrations. [Request sequence](#3-inference-and-accounting) · [Praxis PRs](metering-v2/implementation.md#p12)
+
 | Owner | Deployment and contract |
 | --- | --- |
+| Praxis / gateway | Enforce access and budget independently on both API dialects. Carry the same principal and resource through routing, admission and accounting, including streamed responses. |
 | Dashboard team | Extract HTML, JS, CSS and templates into a versioned frontend artifact. Serve through the existing origin, with protected pages behind the session gate. Browser calls only the BFF. |
 | EnMaaS | Deploy the BFF separately. It owns OIDC, sessions, CSRF, user/manager/admin scope, visibility rules, response shaping and scoped caching. It has no metering database credentials. |
 | EnMaaS / MaaS | Extract the remaining control APIs from `main`: onboarding, directory, keys through MaaS, model access, QoS, policy administration, partner contracts and historical reports. Share business logic across BFF and partner callers through APIs. |
@@ -105,12 +119,12 @@ Each numbered item is one proposed PR. Teams can develop in parallel. The count 
 
 | Phase / lead | PRs in dependency order | Exit evidence |
 | --- | --- | --- |
-| A · EnMaaS + product **(2)** | 01 API inventory, permissions and golden fixtures; 02 identity, event and budget contract tests | Same human and SA examples pass across teams. |
-| B · Dashboard + EnMaaS **(5)** | 03 frontend artifact; 04 BFF sessions and scope; 05 legacy read adapter; 06 control APIs and admin writes; 07 independent deployment and browser tests | Existing UI works entirely through BFF on v1. |
-| C · Metering + AppSRE **(4)** | 08 isolated PostgreSQL, Redis and v2 deployment; 09 authenticated ingest, tenant binding and RBAC; 10 rates and budget reconciler; 11 parity reports and alerts | Clean install, rebuild and policy dry run pass. |
-| D · Praxis + metering **(4)** | 12 canonical identity and access/QoS split; 13 reliable event fan-out; 14 Rust admission in shadow; 15 per-cohort authority switch and rollback | End-to-end comparisons and failure drills pass. |
-| E · EnMaaS + reporting **(4)** | 16 v2 BFF reader; 17 history/detail projection and savings; 18 AIR/AIBH and partner adapters; 19 exporter, Grafana and load tests | Every screen, partner contract and alert has a tested source. |
-| F · Release owners **(2)** | 20 cutover automation and smoke suite; 21 remove v1 runtime, writers and obsolete routes | v2 is primary; historical reports still work. |
+| A · EnMaaS + product **(2)** | [01 API fixtures](metering-v2/implementation.md#p01) · [02 metering contracts](metering-v2/implementation.md#p02) | Same human and SA examples pass across teams. |
+| B · Dashboard + EnMaaS **(5)** | [03 UI](metering-v2/implementation.md#p03) · [04 BFF](metering-v2/implementation.md#p04) · [05 v1 reader](metering-v2/implementation.md#p05) · [06 control APIs](metering-v2/implementation.md#p06) · [07 deployment](metering-v2/implementation.md#p07) | Existing UI works entirely through BFF on v1. |
+| C · Metering + AppSRE **(4)** | [08 v2 stack](metering-v2/implementation.md#p08) · [09 auth](metering-v2/implementation.md#p09) · [10 policy sync](metering-v2/implementation.md#p10) · [11 parity](metering-v2/implementation.md#p11) | Clean install, rebuild and policy dry run pass. |
+| D · Praxis + metering **(4)** | [12 identity](metering-v2/implementation.md#p12) · [13 delivery](metering-v2/implementation.md#p13) · [14 shadow](metering-v2/implementation.md#p14) · [15 cohort switch](metering-v2/implementation.md#p15) | End-to-end comparisons and failure drills pass. |
+| E · EnMaaS + reporting **(4)** | [16 v2 reader](metering-v2/implementation.md#p16) · [17 history](metering-v2/implementation.md#p17) · [18 partners](metering-v2/implementation.md#p18) · [19 observability](metering-v2/implementation.md#p19) | Every screen, partner contract and alert has a tested source. |
+| F · Release owners **(2)** | [20 cutover](metering-v2/implementation.md#p20) · [21 retirement](metering-v2/implementation.md#p21) | v2 is primary; historical reports still work. |
 
 **Dependencies:** A precedes B and C. D starts against C’s stage stack. E starts with A’s fixtures and B’s interface. F requires B–E. Put reusable metering changes in `pricetag-metering:v2`, transitional changes on `main`, gateway work in `praxis-ai`, manifests in `EnMaaS-opps`. Track product gaps with companion RFEs. Decide where the UI, BFF and control APIs will live before PR 03.
 
@@ -120,15 +134,15 @@ One reversible production change per eligible Friday. Rehearse in stage/dogfood 
 
 | Friday | Change | Evidence before advancing |
 | --- | --- | --- |
-| 1 | Deploy independent UI/BFF alongside v1 | SSO, logout, large groups, manager scope, keys and onboarding pass. |
-| 2 | Switch dashboard traffic to BFF with legacy reader | Browser and partner fixtures match; route rollback rehearsed. |
-| 3 | Deploy isolated v2 and sync definitions | Rates, effective budgets and tenant isolation verified. |
-| 4 | Mirror new events; v1 remains authoritative | Replays, stream totals, free costs and paid charges reconcile. |
-| 5 | Enable shadow admission | Compare actual vs proposed decisions by reason; test outages. |
-| 6 | Enable BFF shadow comparisons and partner/exporter adapters | Cross-period totals, scope and peak-load latency pass. |
-| 7 | Switch one opt-in human cohort | Same key, approved models, correct balances, tested return to v1. |
-| 8 | Expand one eligible cohort at a time; repeat for SAs | Every cohort passes its own gates and renewal checks. |
-| 9 | Stop v1 writes and retire old metering | No legacy clients; archive and recovery tested. |
+| [1](metering-v2/rollouts.md#f01) | Deploy independent UI/BFF alongside v1 | SSO, logout, large groups, manager scope, keys and onboarding pass. |
+| [2](metering-v2/rollouts.md#f02) | Switch dashboard traffic to BFF with legacy reader | Browser and partner fixtures match; route rollback rehearsed. |
+| [3](metering-v2/rollouts.md#f03) | Deploy isolated v2 and sync definitions | Rates, effective budgets and tenant isolation verified. |
+| [4](metering-v2/rollouts.md#f04) | Mirror new events; v1 remains authoritative | Replays, stream totals, free costs and paid charges reconcile. |
+| [5](metering-v2/rollouts.md#f05) | Enable shadow admission | Compare actual vs proposed decisions by reason; test outages. |
+| [6](metering-v2/rollouts.md#f06) | Enable BFF shadow comparisons and partner/exporter adapters | Cross-period totals, scope and peak-load latency pass. |
+| [7](metering-v2/rollouts.md#f07) | Switch one opt-in human cohort | Same key, approved models, correct balances, tested return to v1. |
+| [8](metering-v2/rollouts.md#f08) | Expand one eligible cohort at a time; repeat for SAs | Every cohort passes its own gates and renewal checks. |
+| [9](metering-v2/rollouts.md#f09) | Stop v1 writes and retire old metering | No legacy clients; archive and recovery tested. |
 
 > [!NOTE]
 > Friday is the release window, not necessarily the billing boundary. Prefer an aligned period start. For a mid-period Friday, switch only if v2 has mirrored the entire current period from its opening balance and the balances reconcile, or a tested import exists. Never reset an in-progress budget. Repeat or hold a step when evidence is incomplete.
