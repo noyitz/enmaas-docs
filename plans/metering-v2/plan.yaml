@@ -4,6 +4,14 @@ overview: ../2026-12-21-enmaas-metering-v2-migration.md
 review: risks.md#review-protocol
 sources: {v1: '18931a9', v2: '6da17b0', operations: '06e14e9'}
 parallel_track: https://github.com/redhat-et/enmaas-docs/pull/13
+service_accounts:
+  contract: implementation.md#service-account-contract
+  migration_unit: payer
+  personal_payer: existing_owner_balance
+  group_payer: linked_policy_per_sa_proposed
+  authorization: selected_intersect_current_entitlements
+  required_cases: [P1, P2, P3, P4, G1, G2, G3, F1, M1]
+  evidence: [v1, v2_shadow, v2_pilot]
 # IDs link to lowercase anchors in the corresponding document. Dependencies
 # gate integration; they do not require sequential development.
 implementation_document: implementation.md
@@ -38,6 +46,6 @@ windows:
   F04: {requires: [P11, P13], risks: [R04, R05], authority: v1}
   F05: {requires: [P14], risks: [R03, R06], authority: v1}
   F06: {requires: [P18, P19], risks: [R01, R07], authority: v1}
-  F07: {requires: [P20], risks: [R04, R05, R06, R07, R08], authority: pilot, period_parity_required: true}
+  F07: {requires: [P20], risks: [R04, R05, R06, R07, R08, R09], authority: pilot, period_parity_required: true, sa_evidence_required_for_sa: true}
   F08: {requires: [P20], risks: [R06, R07, R08, R09], authority: by_cohort, repeat: true, sa_evidence_required_for_sa: true}
   F09: {requires: [P21], risks: [R08, R09], authority: v2, all_cohorts_required: true}

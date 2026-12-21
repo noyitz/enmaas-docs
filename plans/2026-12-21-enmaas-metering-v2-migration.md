@@ -95,9 +95,14 @@ The reconciler dry-runs a versioned diff, then applies approved changes idempote
 
 ### Parallel track: service accounts v1
 
-[PR #13](https://github.com/redhat-et/enmaas-docs/pull/13) proceeds independently. Agree on the identity fixture in phase A. Keep `service_identity`, `subject_id`, `sa:<slug>`, owners and cost center in the control plane. Map the stable subject UUID to a namespaced v2 user identifier; retain principal type as a reporting attribute. Multiple keys charge one SA balance, never the owner’s. Exclude SAs from human defaults and people reports.
+[PR #13](https://github.com/redhat-et/enmaas-docs/pull/13) proceeds in parallel. **Authorize the actor; charge the payer.** The control plane keeps the SA UUID, owners, selected models and policy links. Metering checks the saved subset against live entitlements before every dispatch. Redis budget flags alone cannot grant model access.
 
-Until the SA tests pass, keep them on v1. Test rotation, revocation, disable, missing policy/budget, unavailable dependencies and separate reporting. Require affirmative budget coverage before dispatch even if the crate returns `allow`. WIF and delegation follow their own designs. If #13 lands after the UI split, its screens and API clients land in the extracted components.
+| Dashboard journey | Model ceiling | v2 payer and migration unit |
+| --- | --- | --- |
+| Any user creates a personal SA | Owner’s current effective access, including AIBH | Owner’s existing dollar and token balances. Switch the owner, linked logins and all personal SAs together. |
+| Admin creates a group SA | Linked reusable SA policy | Proposed independent balance per group SA using the policy limit. Never debit the creating admin or manager. |
+
+Keep unready billing units on v1. New personal SAs follow their owner’s authority immediately. If #13 lands after the UI split, its screens and API clients land in the extracted components. [Identity translation and required tests](metering-v2/implementation.md#service-account-contract)
 
 ### End-to-end acceptance scenario
 
@@ -109,7 +114,7 @@ Use a test user with a paid model, a free hosted model and a small dollar budget
 | Reach the dollar limit and wait for settlement | Next paid request is denied; the authorized free model still runs, consumes tokens and adds $0. |
 | Restore spend capacity; apply AIBH hosted-only restriction | Paid access remains denied for policy reasons. Clearing the restriction restores only role-granted models. |
 | Exhaust the token cap, then add a temporary credit | Both models are blocked by the cap; credit restores eligible access. Verify expiry and renewal. |
-| Repeat with an SA and rotate its key | Same SA budget and audit identity; no charge to the owner. Disable the SA and verify denial. |
+| Rotate a personal and a group SA key | Same actor and payer across rotation. Personal charges reduce the owner’s balance; group charges follow the linked policy. Disabled or out-of-subset calls are denied. |
 
 Use a controlled hosted backend if stage lacks provider connectivity. Record policy-only results separately from successful real inference. Repeat with an authorized dogfood provider before claiming end-to-end coverage.
 

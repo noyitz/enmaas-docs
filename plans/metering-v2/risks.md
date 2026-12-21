@@ -16,7 +16,7 @@
 | 🟠 R06 · Stale admission | Lag, missing flags or overshoot exceeds the signed threshold | Praxis/SRE: stop expansion; roll back an affected cohort per F07 if decisions are incorrect. |
 | 🟠 R07 · Report regression | BFF p95 exceeds baseline tolerance, pagination drops groups or exporter totals drift | Reporting: restore the prior reader where authoritative; otherwise suspend the affected view until corrected. |
 | 🔴 R08 · Split authority | Gateway and readers report different authority versions for the same request | Release lead: hold activation or pause the cohort, drain and reconcile per F07. |
-| 🔴 R09 · SA charged as human | Owner totals include SA calls or disabled SA still runs | Identity: suspend SA migration, verify subject mapping and fail-closed behavior with the SA owner. |
+| 🔴 R09 · Wrong payer or model access | Personal SA gets a new balance, group SA charges a manager, or disabled/unselected calls run | Identity + metering: pause the payer cohort, reconcile actor and payer IDs and repeat the [SA contract](implementation.md#service-account-contract). |
 
 ## Accounting fixture
 
@@ -40,7 +40,7 @@ Expected: **one request, 140 tokens, 164,500 monetary BU ($0.0001645)**. A separ
 | F03 | Product + AppSRE | Tenant authentication, retention, restore and Redis access agreed; test results attached. |
 | F04 | Metering | Approve conversion, rounding, timestamp and billable-attempt rules. Prove a delayed event crossing a rate change retains the correct price or hold rollout. |
 | F05 | Praxis + SRE | Record measured v1 p95, permitted regression, maximum lag, overshoot and human fallback policy. Blank thresholds block promotion. |
-| F07 | Release lead | Confirm authority intervals, mid-period balance proof, cohort list, rollback owner and acceptable recovery point. |
+| F07 | Release lead | Confirm payer-level authority intervals, personal SA coverage, mid-period balance proof, cohort list, rollback owner and acceptable recovery point. |
 | F08 | Service-account owners | Confirm stable SA identity and behavior when policy, balance or Redis is unavailable. |
 
 ## Review protocol

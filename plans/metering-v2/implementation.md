@@ -94,7 +94,7 @@ Use a common settled-through timestamp for both ledgers. Compare event IDs, atte
 
 Resolve identity after key validation and resource after routing. Carry the same immutable context through dispatch and usage. Split access, QoS and budget results in the gateway integration. Keep v1 decisions active. Preserve explicit denial reasons and separate the model catalog from authorization.
 
-**Pass:** linked logins share one principal; two SA keys share their SA, not its owner. Compare Chat Completions, Messages and Responses, stream and non-stream. An access denial always takes precedence over available budget.
+**Pass:** linked logins share one payer; SA keys preserve their actor and resolve the payer per the [SA contract](#service-account-contract). Compare Chat Completions, Messages and Responses, stream and non-stream. An access denial always takes precedence over available budget.
 
 ### P13
 **Deliver usage reliably** · Event pipeline · [F04](rollouts.md#f04)
@@ -111,9 +111,9 @@ Integrate the [Rust reader](https://github.com/redhat-et/pricetag-metering/blob/
 **Pass:** cover `deny > over > allow`, absent flags, exact cap, Redis recovery and concurrent requests. Changes in the shadow result never change the client response.
 
 ### P15
-**Select one authority per principal** · Release engineering · [F07](rollouts.md#f07)
+**Select one authority per payer** · Release engineering · [F07](rollouts.md#f07)
 
-Publish immutable authority intervals keyed by tenant and principal. Prepare a version, require acknowledgements from gateway and readers, then activate at the agreed instant. Tag events with the decision version. Reject overlapping intervals. Keep old requests bound to their original version.
+Publish immutable authority intervals keyed by tenant and payer. Prepare a version, require acknowledgements from gateway and readers, then activate at the agreed instant. Tag events with the decision version. Reject overlapping intervals. Keep old requests bound to their original version.
 
 **Pass:** exercise a partial configuration rollout, in-flight stream, late settlement and reversal. A stale replica must leave service rather than apply conflicting authority. No SA may proceed on missing policy or budget coverage.
 
@@ -162,3 +162,18 @@ Bundle the cohort manifest, reconciled balances, prior version and synthetic jou
 Inventory remaining readers, late deliveries, jobs and routes. Freeze the v1 archive with an owner, retention policy and tested restore. Explicitly preserve the reporting API and control data. Stop the v1 consumer and rollup jobs before removing their deployment and access. Update support ownership and default release documentation.
 
 **Pass:** the full browser → inference → settlement → reporting journey succeeds with v1 stopped, including SA and partner requests. Restore v2 and replay a test interval. Remove legacy resources only after the recovery drill passes.
+
+## Service account contract
+
+Use the [v1 acceptance matrix](https://github.com/noyitz/enmaas-docs/blob/docs/service-accounts-wif-plan/plans/2026-12-15-enmaas-service-accounts-v1.md#end-to-end-tests) as the common test specification. These are required changes within the numbered cards.
+
+| Cards | Required behavior |
+| --- | --- |
+| P01–P06 | Capture both dashboard creation flows, shared-budget notice, searchable subset picker and admin policy editor. Preserve scoped options, revision checks and policy links through the BFF. |
+| P10, P12 | Resolve the SA actor first. The EnMaaS policy service checks exact model membership in both saved selection and current ceiling, including owner restrictions for personal accounts. Check active status and policy revision on every request. Deny on unavailable state before dispatch. |
+| P12–P14 | For v2 budget checks and settlement use the same trusted `identity.user` (stable owner ID for personal; namespaced SA UUID for group). Use the payer's applicable billing groups, organization and tenant. Keep workload authorization separate. Capture `actor_subject_id`, `principal_type`, owner type, policy and selection revisions as event attributes. Never turn the billing identity into a human session or use it to grant SA access. |
+| P10, P15 | Never create another personal balance. Reconcile reusable group policies to stable group-SA balances, preserving accrued spend on edits. If shared pooling is selected instead, switch all linked accounts as one pool. Block promotion until G2 matches the approved choice. |
+| P11, P16–P19 | Compare per actor **and** per payer. BFF and AIR report direct + personal SA usage once, with actor subtotals. Group managers get scoped reports, not personal charges. Check raw, rollup and exporter totals. |
+| P20–P21 | Run P1–P4, G1–G3, F1 and M1 against v1, shadow v2 and an authoritative pilot. Use real API calls through Praxis and a controlled provider counter. Assert zero upstream calls for denied models. Attach evidence for each fixture before retirement. |
+
+**CI split:** run resolver and accounting fixtures on every relevant PR. In isolated stage, run the browser → key → Praxis → provider → event → report journey. In shadow compare both verdicts without changing the response. In the pilot verify actual denials and balances, including a new personal SA created after switch and after reversal. A skipped case is not a pass.

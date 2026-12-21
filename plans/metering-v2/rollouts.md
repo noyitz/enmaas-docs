@@ -43,10 +43,12 @@ Require a complete reconciled billing period, approved lag and overshoot limits,
 
 **Back out:** pause affected admissions if correctness is uncertain. Drain to a common watermark, verify v1 balances, append a reversal interval and confirm every reader acknowledges it. Retain the original interval for history. If parity cannot be proven, keep the cohort paused and reconcile.
 
+**SA gate:** [test matrix](implementation.md#service-account-contract). Select cohorts by payer. For a pilot owner, include every linked login and personal SA in activation and reversal. Ensure newly created accounts follow that authority. If personal SA parity is missing, exclude the whole payer from this pilot.
+
 ### F08
 **Expand by cohort** · [P15](implementation.md#p15) · Release lead + SA owners · R06–R09
 
-Repeat F07 for one cohort per approved window. Check renewal, budget overrides, multiple logins and partner restrictions. For SAs, require [PR #13](https://github.com/redhat-et/enmaas-docs/pull/13) behavior: rotate a key, disable the account, verify denial on missing coverage and separate usage from owners. **Back out:** reverse only the affected cohort using F07. Unready SAs stay on v1 and block F09.
+Repeat F07 for one cohort per approved window. Check renewal, budget overrides, multiple logins and partner restrictions. Verify owner-shared spend, linked group policy edits, rotation and denial on missing coverage or unselected models. **Back out:** reverse the entire affected billing unit using F07. Unready units stay on v1 and block F09.
 
 ### F09
 **Retire v1** · [P21](implementation.md#p21) · AppSRE + reporting · R08, R09
