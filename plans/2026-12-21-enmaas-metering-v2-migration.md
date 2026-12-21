@@ -104,6 +104,8 @@ The reconciler dry-runs a versioned diff, then applies approved changes idempote
 
 Keep unready billing units on v1. New personal SAs follow their owner’s authority immediately. If #13 lands after the UI split, its screens and API clients land in the extracted components. [Identity translation and required tests](metering-v2/implementation.md#service-account-contract)
 
+Preserve [persona dashboards, Free only and SA caps](metering-v2/implementation.md#service-account-contract). SA spend counts once against the parent; a narrower SA limit can block that agent while siblings continue. Verify all three dashboard scopes and cap decisions before moving a payer.
+
 ### End-to-end acceptance scenario
 
 Use a test user with a paid model, a free hosted model and a small dollar budget. Keep the token cap above usage initially. Run the same fixture on v1 and v2 through Praxis, including a streamed response.

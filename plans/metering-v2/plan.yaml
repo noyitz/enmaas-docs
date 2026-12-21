@@ -10,7 +10,7 @@ service_accounts:
   personal_payer: existing_owner_balance
   group_payer: linked_policy_per_sa_proposed
   authorization: selected_intersect_current_entitlements
-  required_cases: [P1, P2, P3, P4, G1, G2, G3, F1, M1]
+  required_cases: [P1, P2, P3, P4, G1, G2, G3, D1, D2, D3, F1, M1]
   evidence: [v1, v2_shadow, v2_pilot]
 # IDs link to lowercase anchors in the corresponding document. Dependencies
 # gate integration; they do not require sequential development.
