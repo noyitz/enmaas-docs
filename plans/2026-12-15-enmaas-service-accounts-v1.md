@@ -3,11 +3,28 @@
 **Status:** Draft for review  
 **Scope:** Service-account support on the current EnMaaS v1 architecture  
 **Audience:** EnMaaS, PriceTag, key service, Praxis, deployment owners  
-**Date:** 2026-12-15
+**Updated:** 2026-12-21
 
 ## 1. Summary
 
-EnMaaS needs non-human principals for automation, CI/CD systems, agents, and applications. These principals need their own identity, owners, budget, model policy, cost-center attribution, keys, and usage reporting.
+Users create **personal service accounts** for their own automation. Administrators create **group service accounts** for shared workloads. Both are managed end to end in the dashboard, with their own identity, keys, model policy, budget and reporting. Personal ownership describes who manages the workload; it does not make the workload a human login or a delegated human key.
+
+[Dashboard journeys](#5-user-facing-behavior) · [Permissions](#71-who-can-manage-a-service-account) · [API](#12-api-surface) · [Release criteria](#15-rollout)
+
+```mermaid
+flowchart LR
+  U[User: My accounts] --> D[Dashboard]
+  A[Admin: Group accounts] --> D
+  D --> C[SA management API]
+  C --> K[Key service]
+  C --> P[Policy and budget]
+  W[Workload] --> G[Praxis]
+  G --> K
+  G --> P
+  G -->|Approved| M[Model]
+  style D fill:#e5efff,stroke:#4776ad,color:#142d4f
+  style P fill:#e1f4eb,stroke:#358563,color:#153f30
+```
 
 This design intentionally covers **v1 only**:
 
@@ -50,7 +67,7 @@ The v1 policy model already has typed subjects:
 - `tenant` — tenant.
 - `unlinked_legacy` — legacy behavior.
 
-These are represented in `policy_subjects` in the v1 schema. Service identities can be created with `EnsureServiceIdentity`, but that path is not yet used by the production key-to-metering flow.
+These are represented in [`policy_subjects` on v1 `main`](https://github.com/redhat-et/pricetag-metering/blob/main/internal/storage/model_access.go). The existing [`EnsureServiceIdentity`](https://github.com/redhat-et/pricetag-metering/blob/main/internal/storage/model_access_admin.go) creates active subjects. Adapt it to provision pending subjects transactionally; activate only after ownership, funding and grants are committed.
 
 The current request path is:
 
@@ -106,14 +123,20 @@ client
 
 ### 5.1 Create a service account
 
-An administrator creates a service account with:
+**Personal:** open **My Account → Service accounts → Create for myself**. Enter name, purpose and identifier, choose a permitted template and optionally narrow its models. Review the owner, cost center, effective monthly cap and models before confirming. The server derives ownership from the signed-in user and cost center from the directory. Show why creation is unavailable if eligibility, cost center or allocation is missing. No administrator is needed for a creation within the configured limits.
+
+**Group:** open **Admin → Service accounts → Create for group**. Look up a group in the tenant directory, select at least one active group member as a manager, confirm cost center, and assign approved models and budget. Show effective access before saving. Ordinary membership alone does not authorize management.
+
+Both forms create the identity, policy and budget together, then open the account detail page. Do not mint a key on form submission. If provisioning is incomplete, show `Pending` with a reason and disable key creation.
+
+Example group account:
 
 ```text
 Name:            Chai Bot
 Identifier:      sa:chai-bot
 Description:     Support triage automation
 Owning group:    Support Engineering
-Optional owners: alice@example.com, bob@example.com
+Managers:        Alice, Bob (selected directory subjects)
 Cost center:     CC-1234
 Budget:          2,000 USD / month
 Models:          approved support models
@@ -124,14 +147,13 @@ Rules:
 
 - The identifier is immutable.
 - The display name can change.
-- At least one owner group is required.
-- If explicit human owners are provided, only those users and administrators can manage the SA. If none are provided, active members of the owning group can manage it.
-- The SA is disabled by an administrator. Disabling revokes its managed keys.
+- Exactly one owner is required: the signed-in person or an administrator-selected group. Ownership type is immutable in v1.
+- Owners, designated group managers and administrators can disable accounts they manage. Disabling revokes all managed keys.
 - The SA must resolve to an explicit budget and model policy. If either is missing, the SA is denied.
 
 ### 5.2 Mint and rotate keys
 
-An SA owner or administrator mints multiple named keys:
+Personal owners, designated group managers and administrators can mint multiple named keys from the account’s Keys tab:
 
 ```text
 Key name:        ci-prod
@@ -174,10 +196,10 @@ The request is treated as autonomous SA traffic. It is charged to the service ac
 
 ### 5.4 Dashboard and reporting
 
-- SA owners see the SAs they manage.
-- Administrators see all SAs.
+- **My Account → Service accounts** separates personal accounts from group accounts the caller manages. **Admin → Service accounts** lists all accounts in the administrator’s authorized tenant, filterable by owner, group, cost center and status.
+- Detail tabs: **Overview** (edit name and purpose, inspect policy and remaining budget), **Keys** (create, copy once, rotate, revoke), **Usage** (filter by model and period), **Activity** (audit and pending operations). Admins edit policy, budget and group managers here. Disable requires confirmation and shows revocation progress; only admins can re-enable after reconciliation.
 - SA usage is listed separately from human usage.
-- Usage shows the SA display name, owning group, cost center, model, tokens, and spend.
+- Usage shows the SA display name, owner type and owner, cost center, model, tokens, and spend.
 - SA spend is excluded from headcount, manager hierarchy, country maps, and onboarding views.
 - SA keys are listed separately from personal keys.
 
@@ -185,9 +207,8 @@ The request is treated as autonomous SA traffic. It is charged to the service ac
 
 When a human owner leaves:
 
-- The SA remains owned by its owner group and any remaining human owners.
-- Administrators can manage it.
-- If the SA has no remaining owner and no owning-group administrator, it is disabled with an audit event and alert.
+- Personal accounts are disabled when their owner becomes inactive or ineligible. Revoke keys and notify administrators.
+- For a group account, remove the departing manager’s rights immediately. Other designated managers retain access. Disable and alert if the group is inactive or no eligible manager remains. An administrator can assign replacements before re-enabling.
 
 ## 6. Identity model
 
@@ -200,7 +221,7 @@ principal_type: service_identity
 subject_id:     <UUID>
 external_id:    sa:<slug>
 display_name:   Chai Bot
-status:         active | disabled
+SA status:      pending | active | disabled
 tenant_id:      <tenant UUID>
 ```
 
@@ -210,7 +231,7 @@ The `external_id` is also the username used by API keys. This keeps compatibilit
 API key validate -> username: sa:chai-bot
 ```
 
-The `sa:` prefix is reserved. Human login registration and SSO provisioning must reject it.
+The `sa:` prefix is reserved. Human login registration and SSO provisioning must reject it. Preflight existing logins for collisions. Never recycle the slug. Map SA `disabled` to `policy_subjects.status = 'inactive'` to match the existing subject constraint.
 
 ### 6.2 Service-account metadata
 
@@ -223,17 +244,20 @@ CREATE TABLE service_accounts (
     slug                   TEXT NOT NULL,
     display_name           TEXT NOT NULL,
     description            TEXT,
-    owner_group_subject_id UUID NOT NULL REFERENCES policy_subjects(subject_id),
+    owner_type             TEXT NOT NULL CHECK (owner_type IN ('personal', 'group')),
+    owner_subject_id       UUID NOT NULL,
+    FOREIGN KEY (subject_id, tenant_id) REFERENCES policy_subjects(subject_id, tenant_id),
+    FOREIGN KEY (owner_subject_id, tenant_id) REFERENCES policy_subjects(subject_id, tenant_id),
     default_cost_center    TEXT NOT NULL,
-    status                 TEXT NOT NULL DEFAULT 'active'
-                           CHECK (status IN ('active', 'disabled')),
+    status                 TEXT NOT NULL DEFAULT 'pending'
+                           CHECK (status IN ('pending', 'active', 'disabled')),
     created_by             TEXT NOT NULL,
     updated_by             TEXT NOT NULL,
     created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     disabled_at            TIMESTAMPTZ,
     UNIQUE (tenant_id, slug),
-    UNIQUE (tenant_id, display_name)
+    UNIQUE (tenant_id, display_name, owner_subject_id)
 );
 
 CREATE TABLE service_account_owners (
@@ -265,29 +289,27 @@ CREATE TABLE service_account_audit (
 );
 ```
 
-Key material remains only in the key service. `service_account_keys` stores key IDs and classes so an administrator can rotate and revoke managed keys without relying on a username-only search.
+This is a schema sketch. Validate subject kinds in the creation transaction: SA = `service_identity`, personal owner = active `partner_user`, group owner = active `group`. `service_account_owners` holds designated group managers only. Validate tenant and active membership on every operation. Key mappings must reference an existing SA and uniquely identify each key within its tenant. Add a durable operation journal for [mint recovery](#81-key-creation). Store no plaintext keys.
 
 ## 7. Authorization, budget, and model policy
 
 ### 7.1 Who can manage a service account
 
-| Action | Administrator | Explicit SA owner | Owning-group member with no explicit owners | Any group member when explicit owners exist |
-|---|---|---|---|---|
-| View SA | yes | yes | yes | no, scoped to owner visibility rules |
-| Mint/revoke SA keys | yes | yes | yes | no |
-| Change owner group | yes | no | no | no |
-| Change explicit owners | yes | yes | yes | no |
-| Change budget/model policy | yes | no | no | no |
-| Disable SA | yes | no | no | no |
+| Action | Eligible user | Designated group manager | Tenant administrator |
+|---|---|---|---|
+| Create for myself | Yes | As a user | As a user |
+| Create for a group | No | No | Yes |
+| View, edit metadata, see usage/audit, manage keys, disable | Own personal SAs | Assigned group SAs and own personal SAs | All in scope |
+| Replace group managers, set cost center, approve limits/models, re-enable | No | No | Yes |
 
-An SA cannot approve its own model policy or budget.
+Enforce these rules server-side on every request, including direct links, exports and key operations. The session supplies actor and tenant. A workload key never grants dashboard access. Recheck eligibility before writes and enforce CSRF protection. Scope list counts and caches to the same authorization as detail reads.
 
 ### 7.2 Model policy
 
 Each service account receives a managed policy role with:
 
 - selected exact models, and
-- no inherited human defaults unless an administrator explicitly assigns more access.
+- no inherited human defaults. Personal model choices are bounded by the approved template and the owner’s current effective access, including AIBH restrictions. Re-evaluate on policy changes. Group policy is independently approved and does not depend on one manager’s personal grants.
 
 The implementation can reuse the existing typed role/grant machinery rather than inventing a second model-policy engine.
 
@@ -310,7 +332,7 @@ It must not fall back to:
 - the global human default,
 - an owning person’s personal budget.
 
-The owning group is the accounting and ownership boundary. A cost center is required at creation and can be changed only by an administrator.
+**Self-service guardrail (proposed):** administrators configure personal templates, a maximum number of accounts and a separate aggregate SA allocation per person. Reserve each SA limit against that allocation atomically, including concurrent creates. Never mint additional capacity by disabling and recreating accounts: retain spend against the pool through period close. Recheck funding on renewal. Missing funding blocks activation. Group accounts use an explicit approved group allocation. Neither charges the owner’s personal usage. A cost center is required; only an administrator can change it, prospectively.
 
 ### 7.4 Spend aggregation
 
@@ -333,11 +355,13 @@ X-MaaS-Group:    ["service-account:<slug>"]
 
 The key service stores the group as ordinary key metadata. The key service does not need to understand ownership.
 
-The response returns the plaintext key once. PriceTag records the returned key ID in `service_account_keys`.
+Persist a mint intent with tenant, SA, actor and idempotency ID before contacting the key service. Recheck that the account is active and commit the key mapping and audit event before returning plaintext once. A retry must reconcile the same intent, never mint a second key or return stored plaintext.
+
+If mint succeeds but recording fails, suppress the response and revoke the key. On timeout, ambiguous mint or failed revocation, block the SA, mark reconciliation pending and alert. Reconcile against the key service inventory by SA and operation ID, including keys absent from the local mapping. Require inventory/correlation support or an equivalent transactional guarantee before launch. Test a concurrent disable and a crash between mint and recording.
 
 ### 8.2 Key validation
 
-The existing validation contract remains sufficient for the v1 MVP:
+The minimum identity response for v1 is:
 
 ```json
 {
@@ -372,20 +396,19 @@ The service account can have multiple concurrent keys so rotation does not requi
 
 Disabling a service account:
 
-1. sets `policy_subjects.status` and `service_accounts.status` to `disabled`,
-2. revokes every managed key,
-3. removes model grants, or leaves them assigned but unused while the subject is disabled,
-4. rejects future policy checks,
-5. writes an audit event.
+1. atomically marks the SA `disabled`, its subject `inactive`, and records the audit event and pending revocations;
+2. denies admission and new mints immediately, including for cached key identities;
+3. reconciles outstanding mint intents and revokes every managed key, retrying if the key service is unavailable;
+4. shows pending revocation in the dashboard until inventory confirms completion. Re-enabling requires valid owners, policy and budget, and newly minted keys.
 
-A short validation cache may outlive revocation. For service accounts, the cache window should be configurable and short enough for the operational requirement; deployment and validation tests must state the worst-case window.
+Check active SA state on every admission independently of key validation caching. Test individual key revocation with warm caches and record its measured propagation bound. Never treat an outstanding revocation as successful.
 
 ## 9. Request path
 
 ```text
 Automation client
     |
-    | Authorization: Bearer sk-oai-... (service-account key)
+    | service-account API key
     v
 Praxis
     |
@@ -426,6 +449,7 @@ Service accounts must not continue spending when policy enforcement is unavailab
 
 Required behavior:
 
+- SA feature disabled, subject pending, or unresolved key operation -> deny.
 - Missing `service_identity` subject -> deny.
 - Disabled SA -> deny.
 - Missing model grant -> deny.
@@ -453,21 +477,21 @@ Each usage event records:
 }
 ```
 
-The service subject is resolved by `user`. Optional additive columns may record:
+Resolve the service subject by `user` and retain these dimensions in the event or a durable attribution record:
 
 - `principal_type`,
 - `principal_id`,
-- `key_id`,
+- `key_id` when supplied by the validator,
 - `cost_center`.
 
-These should be added if and when the usage schema is touched; they are not required for the autonomous v1 path because the typed subject can be resolved from `sa:<slug>`.
+Snapshot ownership type and cost center at usage time. Do not rewrite historical attribution when a group changes or a person leaves. Include SA spend once in organizational spend, separately from human totals.
 
 ### 11.2 Dashboard
 
 Required views:
 
 - **Service accounts** list for owners/admins.
-- SA detail: owner, cost center, budget, models, keys, last used, spend.
+- SA detail: personal or group owner, designated managers, cost center, budget, models, keys, last used, spend.
 - SA-only usage table and summary.
 - Admin view across all SAs and cost centers.
 
@@ -492,15 +516,18 @@ Audit these actions with no secret material:
 
 ## 12. API surface
 
-Session-authenticated API under the existing EnMaaS dashboard/API area:
+Proposed session-authenticated dashboard API. Implement on v1 behind a stable interface; when the dashboard separates, its BFF owns the browser contract and calls the EnMaaS control APIs. Product metering v2 does not own SA lifecycle or UI.
 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/v1/service-accounts` | List SAs visible to the caller |
-| `POST` | `/api/v1/service-accounts` | Create SA; administrator only |
+| `GET` | `/api/v1/service-accounts/options` | Eligible templates, limits, model choices and remaining allocation; authorized group lookup for admins |
+| `POST` | `/api/v1/service-accounts` | Personal: eligible caller for self; group: administrator only |
 | `GET` | `/api/v1/service-accounts/{id}` | SA detail |
-| `PATCH` | `/api/v1/service-accounts/{id}` | Display name, description, cost center; administrator only |
-| `PUT` | `/api/v1/service-accounts/{id}/owners` | Replace explicit human owners |
+| `PATCH` | `/api/v1/service-accounts/{id}` | Owners, designated managers and admins can edit name and description; cost center is admin-only |
+| `PUT` | `/api/v1/service-accounts/{id}/owners` | Admin replaces designated managers of a group SA |
+| `PUT` | `/api/v1/service-accounts/{id}/policy` | Admin sets approved model set and budget within the allocation |
+| `GET/PUT` | `/api/v1/admin/service-account-settings` | Admin manages eligibility, approved templates and allocation limits |
 | `POST` | `/api/v1/service-accounts/{id}/disable` | Disable and revoke managed keys |
 | `POST` | `/api/v1/service-accounts/{id}/enable` | Re-enable; administrator only |
 | `GET` | `/api/v1/service-accounts/{id}/keys` | List managed keys |
@@ -509,15 +536,29 @@ Session-authenticated API under the existing EnMaaS dashboard/API area:
 | `GET` | `/api/v1/service-accounts/{id}/usage` | SA-scoped usage |
 | `GET` | `/api/v1/service-accounts/{id}/audit` | SA audit history |
 
-Create body:
+**Create for myself:** derive the owner from the authenticated session. Reject caller-supplied owner, cost center, group, arbitrary grants or budget. Return `403` for unauthorized scope, `409` for duplicate identity or exhausted allocation, and `201` for a new account. Require idempotency on creation and minting.
+
+```json
+{
+  "owner_type": "personal",
+  "slug": "my-ci-runner",
+  "display_name": "My CI runner",
+  "description": "Build verification",
+  "template_id": "ci-standard",
+  "models": ["example-model-a"]
+}
+```
+
+**Create for group** (admin only; use stable directory IDs):
 
 ```json
 {
   "slug": "chai-bot",
   "display_name": "Chai Bot",
   "description": "Support triage automation",
-  "owner_group": "support-engineering",
-  "owners": ["alice@example.com", "bob@example.com"],
+  "owner_type": "group",
+  "owner_subject_id": "<group-subject-uuid>",
+  "manager_subject_ids": ["<member-subject-uuid>"],
   "cost_center": "CC-1234",
   "monthly_budget_usd": 2000,
   "models": ["example-model-a", "example-model-b"]
@@ -532,7 +573,8 @@ Create response:
   "username": "sa:chai-bot",
   "display_name": "Chai Bot",
   "status": "active",
-  "owner_group": "support-engineering",
+  "owner_type": "group",
+  "owner_subject_id": "<group-subject-uuid>",
   "cost_center": "CC-1234"
 }
 ```
@@ -544,7 +586,7 @@ Key mint response is show-once and mirrors the existing key response with the SA
 ### 13.1 Metering/policy service (`pricetag-metering`)
 
 1. Migration: `service_accounts`, `service_account_owners`, `service_account_keys`, `service_account_audit`.
-2. Service subject creation with `EnsureServiceIdentity`.
+2. Idempotent service subject creation and allocation reservation for each owner type.
 3. Reserved `sa:` namespace validation in human registration/SSO sync paths.
 4. Resolve `sa:*` usernames to typed `service_identity` subjects before model policy and quota checks.
 5. Ensure SA subject gets an explicit managed role with selected models and monthly budget.
@@ -558,11 +600,9 @@ Key mint response is show-once and mirrors the existing key response with the SA
 
 ### 13.2 Key service (`enmaas-api`)
 
-No change is required for the MVP if the human self-service path is not reused for SAs.
+Verify these contracts before enabling key creation. Implement missing capabilities in the key service:
 
-Optional compatibility changes:
-
-- Allow/mint an SA username through an administrator path.
+- Mint for an SA through an authorized backend and reconcile inventory by operation ID, including uncertain outcomes.
 - Preserve the existing validate contract.
 - No SA-specific cryptography.
 
@@ -577,7 +617,7 @@ No JWT, WIF, federation, token exchange, or new credential class is added.
 
 ### 13.4 Deployment repository
 
-- Enable the feature flag.
+- Start with issuance disabled. Expose the scoped dashboard APIs and confirm both gateway listeners apply SA admission before enabling issuance.
 - Confirm network policy for the key service and metering service.
 - Set the service-account fail-closed policy.
 - Update deployment and operations guides.
@@ -588,22 +628,26 @@ No JWT, WIF, federation, token exchange, or new credential class is added.
 - Existing human API keys keep the same format, hashing, validation, and behavior.
 - Existing usage rows are unchanged.
 - Existing quota policy and human budget behavior are unchanged.
-- Service-account support is additive and can be rolled back by disabling the flag and revoking SA keys.
+- Rollback order: stop new mints and deny `sa:*` at admission on every replica, including cached identities. Confirm denial before reverting the UI. Drain outstanding mint intents, revoke and reconcile all keys, then verify no active credentials remain. Keep the reserved-prefix denial in place while disabled and never roll back to a build that treats SAs as humans. If revocation fails, retain the denial and retry with an audit trail.
 - The `sa:` namespace is reserved before enabling the feature so a later enable cannot collide with existing identities.
-- The stable `external_id`, `subject_id`, owner group, and cost center are designed to map to the v2 principal model later without rewriting key ownership.
+- Carry `subject_id`, `external_id`, owner type, owner subject and cost center through the [parallel migration](https://github.com/noyitz/enmaas-docs/blob/docs/metering-v2-migration/plans/2026-12-21-enmaas-metering-v2-migration.md). Both owner types map to independent SA balances. The owner remains management metadata.
 
 ## 15. Rollout
 
 1. Schema and reserved namespace.
-2. Internal service-account API and key lifecycle.
-3. Policy and budget resolution.
-4. Admin UI and reporting.
-5. Stage deployment with internal pilot accounts.
-6. Production with the same fail-closed and audit checks.
+2. Implement fail-closed admission, policy and budget resolution before issuing any keys.
+3. Implement both ownership modes, lifecycle API, key reconciliation and reporting.
+4. Deliver personal and group dashboard journeys, including admin templates and allocation settings.
+5. Exercise both journeys in stage, including failure and rollback tests.
+6. Promote only after pilot evidence and approval. Enable group and personal creation independently.
 
 Exit criteria:
 
-- An administrator can create an SA with an owner group, cost center, models, and budget.
+- From the dashboard an eligible user creates a personal SA, mints a key, runs inference and sees the charge on the SA. A second user cannot view or manage it. Creating a group SA or setting an arbitrary budget as a regular user fails.
+- An administrator creates a group SA in the dashboard and assigns managers. A designated manager rotates a key and sees usage; an ordinary group member cannot. Removing the manager removes access.
+- Concurrent creation, disable/recreate and renewal cannot exceed the owner allocation. Verify owner departure and cost-center history.
+- Simulate failed mapping after mint, failed compensating revocation, retry, and disable during key-service outage. No plaintext is returned on failure; no duplicate key is minted. Confirm reconciliation closes each pending operation.
+- With a warm validation cache, disable the feature and roll back the UI. Both gateway listeners deny SA traffic throughout, including outstanding revocations. Human policy stays unchanged.
 - An SA owner can mint multiple keys and revoke one without affecting the other.
 - Autonomous traffic charges the SA budget.
 - A disabled SA is denied.
@@ -618,13 +662,13 @@ Exit criteria:
 | SA keys survive disable due to cache | Revoke managed keys and fail closed for `sa:*`; validate worst-case cache window |
 | SA inherits human default budget | Explicitly deny when no SA role budget exists |
 | SA appears in people metrics | Filter by `principal_type`/`sa:` prefix in human queries |
-| Owning group grows without bound | Require an explicit owner group at creation; use explicit owners for narrow control |
+| Group membership changes | Require an active designated manager; never grant management to all members automatically |
 | Multiple cost centers needed | Default cost center on the SA; per-credential cost center is a later enhancement |
 | v2 migration changes policy model | Keep `service_identity` subject, stable external ID, and metadata isolated for migration |
 
 ## 17. Explicit deferrals
 
-- WIF and OIDC.
+- Workload federation and earlier issuer, plugin and binding review threads are deferred to [WIF discussion #15](https://github.com/redhat-et/enmaas-docs/pull/15). Human dashboard sign-in stays on SSO.
 - OIDC-based service-account login.
 - RFC 8693 delegation and on-behalf-of access.
 - User-owned scoped agent keys.
@@ -634,11 +678,6 @@ Exit criteria:
 
 ## 18. Review questions
 
-1. Is an owning group required, or should an optional SA-only project/workspace also be allowed?
-2. Should explicit human owners be mandatory, or is owning-group management sufficient?
-3. Is `sa:<slug>` an acceptable external identity format?
-4. Should model access reuse the existing managed role, or use direct SA grants?
-5. What cache window is acceptable after disable?
-6. Should SAs be able to create keys without an administrator, or only mint/revoke their own keys?
-7. Is the cost center fixed per SA for v1, with per-key overrides deferred?
-8. Which budget amount, if any, should be the default for a newly created SA?
+1. Who funds personal SA allocations, and what account count, templates and aggregate limit should administrators configure?
+2. Which directory source is authoritative for active group managers and offboarding?
+3. Does the key service support idempotent mint and inventory reconciliation, and what individual key revocation bound can it guarantee?
