@@ -4,10 +4,14 @@
 
 Every signed-in EnMaaS user can create a personal service account (SA) for automation. Administrators can also create group SAs and link them to reusable SA policies. Each workload authenticates with its own keys. **Track who ran the request separately from whose budget pays for it.**
 
+Human and SA keys use one format, mint endpoint and validation contract. Metering resolves the trusted `sa:<slug>` identity to determine authorization, billing and reporting. Key class is audit metadata only.
+
+**Delivery order:** [enforcement first, dashboards second](#rollout-and-scope). The dashboard journeys below describe the complete experience.
+
 | | Personal SA | Group SA |
 | --- | --- | --- |
 | Created by | Any user, including admins, for themselves | Tenant administrator for a group |
-| Who pays | Owner’s existing balance, shared with direct usage and all their personal SAs | Budget defined by the linked SA policy |
+| Who pays | Owner’s existing balance, shared with direct usage and all their personal SAs | One shared balance for all SAs linked to the same policy |
 | Model choices | Owner’s current effective models | Models authorized by the linked policy for that group |
 | Who selects | Owner | Administrator |
 | Who can manage keys | Owner or scoped administrator | Designated active group managers or scoped administrator |
@@ -18,7 +22,8 @@ flowchart LR
   A[Personal SA] --> B
   C[Another personal SA] --> B
   G[Group SA] --> P[Linked SA policy]
-  P --> D[Policy-defined budget]
+  H[Another group SA] --> P
+  P --> D[Shared policy budget]
   style B fill:#e5efff,stroke:#4776ad,color:#142d4f
   style D fill:#e1f4eb,stroke:#358563,color:#153f30
 ```
@@ -67,7 +72,7 @@ Count all keys and all posted spend in the payer’s current period, including u
 4. **Admin → Policies → Linked accounts** previews affected accounts, removed access and balances before an edit. Saving a revision affects all linked SAs. Adding a model never expands a saved subset automatically. Removing a model immediately narrows effective access. Block retirement of a linked policy until its accounts are reassigned or disabled. Missing or inactive policy denies inference.
 
 > [!NOTE]
-> **Decision for review:** this proposal applies the policy’s limit independently to each linked group SA. Two accounts linked to a $100 policy each get $100. Display the aggregate exposure before linking. If the intended behavior is one shared $100 pool, agree on that before implementation and change test G2 and the v2 balance key together.
+> **Shared policy budget:** A $100 policy funds one $100 pool across all linked accounts and approved groups. After one SA spends $30, both see $70 remaining before individual caps. Show shared headroom before linking. Adding agents or keys never increases funding. The same rule applies to token limits. Use separate policies for isolated pools and optional SA caps to constrain individual agents.
 
 ### Management and reporting
 
@@ -110,11 +115,15 @@ effective models = saved selection ∩ current ceiling ∩ applicable restrictio
 
 1. Praxis validates the key and passes the trusted SA identity and canonical public model ID. Resolve tenant and active `service_identity` by immutable ID. Reject unknown, disabled or pending SAs. Never accept an owner, policy, payer or asserted model list from the workload.
 2. Resolve the live ceiling, including AIBH restrictions for a personal owner. Require an exact, case-sensitive match in the effective set. Validate aliases before provider rewrite and recheck a different fallback model before dispatch. Reject unselected or revoked models with `403 model_not_allowed` before provider contact, including free models. A later restoration can restore a still-selected model, never an unselected one.
-3. **Personal:** resolve the owner’s existing limits, credits and current spend across linked logins, direct calls and personal SAs. **Group:** resolve the explicit linked policy and the group SA’s balance. Apply [Free only](#model-picker) and the [SA spending cap](#spending-cap) alongside payer limits. Deny paid use when either monetary limit is exhausted. Approved free models still require token headroom. Distinguish model, free-only, SA cap, parent budget and token denials.
+3. **Personal:** resolve the owner’s existing limits, credits and current spend across linked logins, direct calls and personal SAs. **Group:** resolve the linked policy’s shared spend and tokens across all linked actors. Apply [Free only](#model-picker) and the [SA spending cap](#spending-cap) alongside payer limits. Deny paid use when either monetary limit is exhausted. Approved free models still require token headroom. Distinguish model, free-only, SA cap, parent budget and token denials.
 4. Return a trusted decision carrying actor ID, payer ID, resource, policy and selection versions. Bind it to the request. Before dispatch reject stale authorization versions; invalidate stale decisions across replicas on owner, role, policy, key and selection changes. If current authorization, ownership or required budget cannot be established, fail closed for SAs even when human traffic follows another outage policy.
 5. On completion settle actual usage once by stable event ID against the captured payer. Preserve the actor even after rotation or policy edits. Record denials separately without inference charges. Concurrent calls share one balance; measure asynchronous overshoot. Reassignment, key rotation, disabling and recreating a personal SA cannot reset owner spend. Preserve group SA period spend across policy changes; if a lower limit is already exhausted, enforce it on the next decision.
 
 ### Storage and implementation boundaries
+
+These tables belong to v1. Export identities, actor/payer mappings, policy links, revisions and spend history as data. Keep the subject registry in EnMaaS; v2 must have no dependency on the v1 schema.
+
+Use a stable tenant-scoped payer ID for each policy. Editing it preserves pool spend. Relinking an SA changes only future admissions: settle in-flight requests to the captured pool, leave prior debits there and retain the SA’s period spend for its cap across pools. Keep historical policy IDs even after retirement.
 
 Extend [`pricetag-metering` on `main`](https://github.com/redhat-et/pricetag-metering/tree/main), including [typed subjects](https://github.com/redhat-et/pricetag-metering/blob/main/internal/storage/model_access.go), [entitlements](https://github.com/redhat-et/pricetag-metering/blob/main/internal/handler/entitlements.go), [quota resolution](https://github.com/redhat-et/pricetag-metering/blob/main/internal/storage/quota.go) and [AIBH](https://github.com/redhat-et/pricetag-metering/blob/main/docs/partner-user-api.md). These are proposed additions, not deployed APIs.
 
@@ -161,7 +170,7 @@ Group creation example (policy created first; budget is read from the policy):
 
 ## Key lifecycle and rollback
 
-- **Mint:** persist the intent first. Recheck active state and commit the mapping and audit event before returning the key once. If recording fails, suppress the response and revoke the key. On uncertain outcome or failed compensation, block the SA, alert and reconcile inventory including unmapped keys. Retry the intent without minting twice. Require key-service support before launch.
+- **Mint:** persist the intent first. Extend the existing key-service mint endpoint with `created_by` (acting human) and `key_class` (audit category), supplied by the trusted service. The validated identity remains the SA. Keep the key service authoritative; the metering journal supports reconciliation. Recheck active state, scope and grants before mint and commit the mapping and audit event before returning the key once. If recording fails, suppress the response and revoke the key. On uncertain outcome or failed compensation, block the SA, alert and reconcile inventory including unmapped keys. Require idempotent retry and inventory lookup by operation before launch.
 - **Rotate:** mint a second key, verify last use, revoke the first. Both resolve to the same actor, selection and payer. Audit who acted, without secret material.
 - **Disable:** atomically mark inactive and queue revocations. Deny requests even with warm validation caches. Drain pending mints and verify inventory before reporting completion. Re-enabling requires valid ownership, models, funding and new keys. Disable personal SAs on owner deactivation; remove departed group managers and disable if no eligible manager remains or the group is inactive.
 - **Rollback:** stop minting and deny reserved identities on every listener before reverting UI routes. Reconcile and revoke outstanding credentials. Keep `sa:` denied throughout an outage or partial rollback; never restore human fallback. Preserve usage and audit history.
@@ -180,19 +189,22 @@ Run the same fixtures on v1, v2 shadow and a v2-authoritative pilot. Start in a 
 | P3 | Spend to the limit via SA, retry directly, then reverse the order. Test an eligible free model and token exhaustion. | Paid usage blocked across the family; selected free model remains available until token cap. Disable/recreate does not restore spend. |
 | P4 | Remove a selected model through AIBH or role change with keys cached. Restore it, then remove it in the SA editor. | Next authorized decision reflects each revision on all replicas. An unselected model stays denied even after owner access expands. |
 | G1 | Admin creates an SA policy for A/B, links a group SA selecting A. Attempt wrong-group, user-policy and ordinary-user creation. | Invalid links rejected. A allowed, B denied. Manager can rotate keys but cannot change policy. Manager’s personal balance unchanged. |
-| G2 | Link two group SAs to the same $100 policy. Spend $30 on one. Reduce limit to $20 and remove A. | Proposed independent balances: $70/$100 before edit. Spend retained, first account over limit, A denied for both. Adding C does not auto-select it. |
+| G2 | Link two group SAs to one $100 policy. Spend $30 on one, add a third, cap the first at $30, then lower the pool to $20 and remove A. | All see $70 shared remaining before individual caps. Only the first hits its cap. After the edit, $30 remains posted, every SA loses paid access and A is denied for all. Verify shared token exhaustion too. Adding C never auto-selects it. |
 | G3 | Relink policy, attempt retirement while linked, disable the group, remove the last manager. | No reset, dangling active link or unauthorized key use. Audit and historical cost centers preserved. |
 | F1 | Fail key recording, compensation, key service during disable, identity, policy, budget and Redis separately. Roll back with cached keys. | No duplicate mint, unauthorized dispatch or human fallback. Pending operations reconcile. |
 | M1 | Switch and reverse a cohort with an in-flight stream, late event and concurrent owner/SA calls. | One authoritative payer per event; identical decisions, balances and scoped reports after reconciliation. |
 
 ## v2 handoff
 
+For group SAs, use `sa-policy:<tenant-uuid>:<policy-uuid>` as the v2 billing identity and migrate the entire pool together. Keep the SA UUID as actor. Convert policy USD limits and `monthly_cap_usd` to Budget Units at cutover using `cost_to_bu=1000000000` (one cent = 10,000,000 BU). Preserve null and zero caps separately. Token limits remain in tokens.
+
 The [migration plan](https://github.com/noyitz/enmaas-docs/blob/docs/metering-v2-migration/plans/2026-12-21-enmaas-metering-v2-migration.md) must preserve these fixtures. Move each person and **all** their personal SAs as one billing cohort. Resolve the actor before the payer. Keep authorization in EnMaaS; pass a consistent billing identity and resource to v2 admission and settlement, with the SA actor retained for reporting. A personal SA must not get a fresh v2 user allocation. Group SAs retain their policy links. A budget flag cannot authorize an unselected model.
 
 ## Rollout and scope
 
-1. Reserve identities and migrate schemas. Add typed policy APIs, payer resolution and fail-closed Praxis checks before enabling issuance.
-2. Ship both dashboard journeys and reporting behind separate flags. Test browser, key lifecycle, inference and rollback in stage/dogfood.
-3. Pilot each mode, reconcile balances and verify the acceptance matrix before widening. Personal creation is available to all EnMaaS users at general release.
+1. **Enforcement core.** Preflight `sa:` collisions, reserve the namespace, then add subject resolution, typed policy APIs, live model and cap checks, shared balances, attribution and reconciliation. Block issuance until every Praxis listener, including the rollback image, denies unresolved SAs before cache or fail-open handling. Require zero stale approvals on any replica for new requests after a committed disable or revocation. Exercise P1–P4, G1–G3 and F1 through controlled API fixtures before a stage pilot.
+2. **Dashboard journeys and reporting.** Add both creation flows and scoped usage views behind separate flags. Run D1–D3 and repeat the core cases through the browser in stage/dogfood. Reconcile balances before widening. Require M1 for migration cutover. Personal creation is available to all EnMaaS users at general release.
 
 Service accounts run autonomously with API keys. Earlier federation, issuer and binding discussions are deferred to [WIF #15](https://github.com/redhat-et/enmaas-docs/pull/15). Delegated human login, token exchange, per-key budgets and outbound provider credentials are outside this design.
+
+WIF #15 must resolve federated tokens to the same registered `sa:<slug>` subjects and reuse this resolver, payer rules and fail-closed behavior. Federation introduces no new subject format or allocation.
